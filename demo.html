@@ -1,0 +1,2435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="generator" content="Wimap">
+<title>STUDIO</title>
+<style>/* Shared by the app and exported maps. Graphite surfaces; colour lives in the map. */
+:root {
+  --bg-0: #0b0c0e;
+  --bg: #0e0f11;
+  --map-bg: #0e0f11;
+  --bg-1: #141518;
+  --bg-2: #1b1c20;
+  --bg-3: #24252a;
+  --line: rgba(237, 237, 240, 0.08);
+  --line-2: rgba(237, 237, 240, 0.14);
+  --fg: #ededf0;
+  --fg-2: #a3a4ab;
+  --fg-3: #82838b;
+  --accent: #ff8a4c;
+  --accent-ink: #1a0e07;
+  --good: #4cc38a;
+  --bad: #e5484d;
+  --c-apps: #6ea8fe;
+  --c-ai: #c4a1ff;
+  --c-browsers: #5fd4c4;
+  --c-files: #f2c66d;
+  --c-drives: #a7b0be;
+  --c-dev: #86d98a;
+  --c-system: #f2968c;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 14px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+* { scrollbar-width: thin; scrollbar-color: var(--bg-3) transparent; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 14px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg-2); color: var(--fg);
+  font-weight: 500; white-space: nowrap;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease), transform 120ms var(--ease);
+}
+.btn:hover { background: var(--bg-3); border-color: var(--line-2); }
+.btn:active { transform: scale(0.98); }
+.btn.primary { background: var(--fg); color: #111214; border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+.btn.primary:hover { background: #fff; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--fg-2); }
+.btn.ghost:hover { background: var(--bg-2); color: var(--fg); }
+.btn.lg { height: 44px; padding: 0 20px; border-radius: 10px; font-size: 15px; }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn:disabled { opacity: 0.45; pointer-events: none; }
+.icon-btn {
+  width: 36px; height: 36px; display: grid; place-items: center; flex: none;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--bg-1); color: var(--fg-2);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.icon-btn:hover { background: var(--bg-3); color: var(--fg); }
+.icon-btn.sm { width: 28px; height: 28px; border-radius: 6px; border-color: transparent; background: transparent; }
+
+kbd {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 5px; border: 1px solid var(--line-2); border-bottom-width: 2px;
+  font: 11px/1 var(--mono); color: var(--fg-3); background: var(--bg-1);
+}
+
+/* Viewer: map, floating tools and the findings panel. The panel sits right, left or at the bottom. */
+.viewer { position: relative; height: 100%; display: flex; overflow: hidden; background: var(--map-bg); --panel-size: 360px; --panel-height: 300px; }
+.viewer[data-panel="left"] { flex-direction: row-reverse; }
+.viewer[data-panel="bottom"] { flex-direction: column; }
+.viewer.resizing, .viewer.resizing * { cursor: col-resize !important; user-select: none; }
+.viewer[data-panel="bottom"].resizing, .viewer[data-panel="bottom"].resizing * { cursor: row-resize !important; }
+.viewer .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
+.viewer canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.v-top { position: absolute; top: 16px; left: 16px; right: 72px; display: flex; gap: 12px; align-items: flex-start; pointer-events: none; z-index: 2; }
+.v-top > * { pointer-events: auto; }
+.search-wrap { position: relative; width: 320px; flex: none; }
+.search {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 12px;
+  background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px;
+  transition: border-color 140ms var(--ease);
+}
+.search:focus-within { border-color: var(--line-2); }
+.search > svg { color: var(--fg-3); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; height: 100%; }
+.search input::placeholder { color: var(--fg-3); }
+.search .count { color: var(--fg-3); white-space: nowrap; }
+.search .clear { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--fg-3); }
+.search .clear:hover { background: var(--bg-3); color: var(--fg); }
+
+.results {
+  position: absolute; top: 46px; left: 0; width: max(100%, 420px); max-height: min(60vh, 460px); overflow: auto;
+  background: var(--bg-1); border: 1px solid var(--line-2); border-radius: 12px; padding: 4px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+.r-row { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 44px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.r-row:hover { background: var(--bg-2); }
+.r-row[aria-selected="true"] { background: var(--bg-3); }
+.r-row .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.r-t { display: flex; flex-direction: column; min-width: 0; }
+.r-n, .r-m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-m { color: var(--fg-3); font-size: 12px; }
+.r-n mark { background: none; color: var(--fg); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.r-more, .r-empty { padding: 8px 10px; color: var(--fg-3); font-size: 12px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 10px; flex: none;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--bg-1); color: var(--fg);
+  font-size: 13px; transition: opacity 140ms var(--ease), background-color 140ms var(--ease);
+}
+.chip:hover { background: var(--bg-2); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.chip .n { color: var(--fg-3); font: 11px var(--mono); }
+.chip[aria-pressed="false"] { opacity: 0.45; }
+.chip[aria-pressed="false"] .dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
+
+/* Navigation tools: 40px targets so they work with a finger too */
+.v-tools {
+  position: absolute; right: 16px; top: 50%; transform: translateY(-50%); z-index: 2;
+  display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  background: var(--bg-1); border: 1px solid var(--line); border-radius: 12px;
+}
+.tool { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--fg-2); transition: background-color 140ms var(--ease), color 140ms var(--ease); }
+.tool:hover, .tool:active { background: var(--bg-3); color: var(--fg); }
+.tool .i { width: 18px; height: 18px; }
+.v-tools .sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.compass svg { width: 22px; height: 22px; }
+.compass .ring { fill: none; stroke: var(--line-2); stroke-width: 1.5; }
+.compass .needle { transform-origin: 12px 12px; transition: transform 120ms linear; }
+.compass .n { fill: var(--fg-2); }
+.compass .s { fill: var(--bg-3); }
+.compass.turned .n { fill: var(--accent); }
+
+.v-status { position: absolute; left: 16px; bottom: 16px; color: var(--fg-3); z-index: 2; pointer-events: none; display: flex; gap: 16px; }
+.v-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); color: var(--fg-3); font-size: 12px; z-index: 2; display: flex; gap: 14px; align-items: center; pointer-events: none; white-space: nowrap; }
+.v-hint span { display: inline-flex; gap: 6px; align-items: center; }
+
+/* Findings panel */
+.panel { position: relative; flex: none; background: var(--bg-1); display: flex; min-width: 0; min-height: 0; }
+.panel[data-open="false"] { display: none; }
+.viewer[data-panel="right"] .panel { width: var(--panel-size); border-left: 1px solid var(--line); }
+.viewer[data-panel="left"] .panel { width: var(--panel-size); border-right: 1px solid var(--line); }
+.viewer[data-panel="bottom"] .panel { height: var(--panel-height); border-top: 1px solid var(--line); }
+.resizer { position: absolute; z-index: 3; touch-action: none; }
+.resizer::after { content: ""; position: absolute; background: transparent; transition: background-color 140ms var(--ease); }
+.resizer:hover::after, .resizer:focus-visible::after, .viewer.resizing .resizer::after { background: var(--accent); }
+.resizer:focus-visible { outline: none; }
+.viewer[data-panel="right"] .resizer { left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; }
+.viewer[data-panel="left"] .resizer { right: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; }
+.viewer[data-panel="right"] .resizer::after, .viewer[data-panel="left"] .resizer::after { left: 4px; top: 0; bottom: 0; width: 2px; }
+.viewer[data-panel="bottom"] .resizer { top: -5px; left: 0; right: 0; height: 10px; cursor: row-resize; }
+.viewer[data-panel="bottom"] .resizer::after { top: 4px; left: 0; right: 0; height: 2px; }
+
+.panel-in { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto; animation: panel-in 220ms var(--ease); }
+@keyframes panel-in { from { opacity: 0; transform: translateY(4px); } }
+.viewer[data-panel="bottom"] .panel-in { display: grid; grid-template-columns: minmax(320px, 1.2fr) minmax(260px, 1fr); overflow: hidden; }
+.viewer[data-panel="bottom"] .p-main, .viewer[data-panel="bottom"] .p-kids { overflow: auto; }
+.viewer[data-panel="bottom"] .p-kids { border-left: 1px solid var(--line); padding-top: 16px; }
+.p-head { position: relative; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.p-close { position: absolute; top: 10px; right: 10px; }
+.trail { display: flex; flex-wrap: wrap; gap: 2px 4px; font: 12px/18px var(--mono); color: var(--fg-3); margin: 0 32px 12px 0; }
+.trail button { border: 0; background: transparent; padding: 0; color: var(--fg-3); font: inherit; }
+.trail button:hover { color: var(--fg); }
+.trail i { font-style: normal; opacity: 0.6; }
+.p-title { display: flex; gap: 12px; align-items: flex-start; }
+.p-title img, .p-title .swatch { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.p-title .swatch { display: grid; place-items: center; background: var(--bg-2); border: 1px solid var(--line); }
+.p-title .swatch::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.p-title h2 { margin: 0; font: 500 18px/24px var(--font); overflow-wrap: anywhere; }
+.p-title .kind { color: var(--fg-2); font-size: 13px; margin-top: 2px; }
+.p-body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
+.p-body p.desc { margin: 0; color: var(--fg-2); }
+.facts { margin: 0; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px 12px; font-size: 13px; }
+.facts dt { color: var(--fg-3); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts dd.mono { font-size: 12px; line-height: 19px; }
+.facts a { color: var(--fg); text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.facts a:hover { text-decoration-color: var(--fg-2); }
+.p-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-kids { padding: 0 20px 20px; }
+.p-kids h3 { margin: 0 0 6px; font: 500 13px var(--font); color: var(--fg-2); display: flex; justify-content: space-between; }
+.kids { display: flex; flex-direction: column; gap: 2px; }
+.kids button { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px; margin: 0 -8px; border: 0; border-radius: 6px; background: transparent; text-align: left; color: var(--fg); }
+.kids button:hover { background: var(--bg-2); }
+.kids .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kids .sz { color: var(--fg-3); }
+.kids img, .kids .kd { width: 16px; height: 16px; flex: none; }
+.kids .kd { display: grid; place-items: center; }
+.kids .kd::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.kids .kd.folded::after { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); width: 8px; height: 8px; }
+.p-kids .more { color: var(--fg-3); margin: 6px 0 0; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 8px); opacity: 0;
+  background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 14px;
+  z-index: 50; pointer-events: none;
+  transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Touch screens get bigger targets and a wider resize handle */
+@media (pointer: coarse) {
+  .btn { height: 40px; }
+  .btn.sm { height: 36px; }
+  .kids button { min-height: 40px; }
+  .viewer[data-panel="right"] .resizer, .viewer[data-panel="left"] .resizer { width: 24px; }
+  .viewer[data-panel="right"] .resizer { left: -12px; }
+  .viewer[data-panel="left"] .resizer { right: -12px; }
+  .viewer[data-panel="bottom"] .resizer { height: 24px; top: -12px; }
+  .viewer[data-panel="right"] .resizer::after, .viewer[data-panel="left"] .resizer::after { left: 11px; }
+  .viewer[data-panel="bottom"] .resizer::after { top: 11px; }
+}
+@media (max-width: 1100px) { .v-hint { display: none; } }
+@media (max-width: 860px) { .search-wrap { width: 240px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+
+/* Exported map page: header with tabs, the map, and the reinstall checklist. */
+body { display: flex; flex-direction: column; }
+.x-head { height: 64px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.x-head .mark { width: 26px; height: 26px; flex: none; }
+.x-title { display: flex; flex-direction: column; min-width: 0; }
+.x-title h1 { margin: 0; font: 500 16px/20px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-title p { margin: 0; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs { margin-left: auto; display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--bg-1); border: 1px solid var(--line); }
+.tabs button { height: 30px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: var(--fg-2); font-size: 13px; transition: background-color 140ms var(--ease), color 140ms var(--ease); }
+.tabs button:hover { color: var(--fg); }
+.tabs button[aria-selected="true"] { background: var(--bg-3); color: var(--fg); }
+.x-main { flex: 1; min-height: 0; position: relative; }
+.x-main > section { position: absolute; inset: 0; }
+#x-map { position: absolute; inset: 0; }
+
+/* Reinstall list: a sticky outline on the left, a sticky toolbar on top, the checklist below */
+.list { overflow: auto; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: no-preference) { .list { scroll-behavior: smooth; } }
+.l-wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px 96px; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 40px; }
+
+.l-nav { position: sticky; top: 0; align-self: start; max-height: 100%; height: calc(100vh - 64px); overflow: auto; padding: 32px 0 24px; display: flex; flex-direction: column; gap: 20px; }
+.l-progress { display: flex; flex-direction: column; gap: 8px; }
+.l-progress .bar { height: 6px; border-radius: 3px; background: var(--bg-3); overflow: hidden; }
+.l-progress .bar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 3px; transition: width 300ms var(--ease); }
+.l-progress span { color: var(--fg-2); }
+.l-toc { display: flex; flex-direction: column; gap: 2px; }
+.l-toc a {
+  display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  min-height: 32px; padding: 4px 8px; border-radius: 6px; color: var(--fg-2); text-decoration: none; font-size: 13px;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.l-toc a:hover { background: var(--bg-2); color: var(--fg); }
+.l-toc a[aria-current="true"] { background: var(--bg-2); color: var(--fg); }
+.l-toc a .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.l-toc a .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l-toc a .n { font: 11px var(--mono); color: var(--fg-3); }
+.l-toc a.sec { font-weight: 500; color: var(--fg); margin-top: 8px; }
+.l-toc a.sec:first-child { margin-top: 0; }
+.l-toc a.grp { padding-left: 26px; grid-template-columns: minmax(0, 1fr) auto; }
+.l-toc a.all-done .n { color: var(--good); }
+.l-toc a[hidden] { display: none; }
+
+.l-main { min-width: 0; padding-top: 32px; }
+.l-top h2 { margin: 0; font: 500 28px/1.15 var(--display); letter-spacing: -0.01em; }
+.l-top p { margin: 6px 0 0; color: var(--fg-2); max-width: 62ch; }
+.l-bar {
+  position: sticky; top: 0; z-index: 2; margin: 20px -12px 0; padding: 12px;
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  background: var(--bg); border-bottom: 1px solid transparent; transition: border-color 140ms var(--ease);
+}
+.l-bar.stuck { border-bottom-color: var(--line); }
+.l-bar .search { width: 320px; }
+.l-bar .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--bg-1); border: 1px solid var(--line); }
+.l-bar .seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--fg-2); font-size: 13px; transition: background-color 140ms var(--ease), color 140ms var(--ease); }
+.l-bar .seg button:hover { color: var(--fg); }
+.l-bar .seg button[aria-pressed="true"] { background: var(--bg-3); color: var(--fg); }
+.l-bar .fold { margin-left: auto; }
+
+.l-sec { margin-top: 28px; content-visibility: auto; contain-intrinsic-size: auto 600px; }
+.l-sec h3 { margin: 0; font: 500 17px/24px var(--font); display: flex; align-items: center; gap: 10px; }
+.l-sec h3 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.l-sec h3 .n { margin-left: auto; color: var(--fg-3); font: 12px var(--mono); }
+.l-grp { margin-top: 12px; }
+.l-grp summary {
+  list-style: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; margin: 0 -8px;
+  border-radius: 8px; cursor: pointer; color: var(--fg-2); font: 500 13px var(--font);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.l-grp summary::-webkit-details-marker { display: none; }
+.l-grp summary:hover { background: var(--bg-1); color: var(--fg); }
+.l-grp summary .chev { width: 14px; height: 14px; transition: transform 160ms var(--ease); }
+.l-grp[open] summary .chev { transform: rotate(90deg); }
+.l-grp summary .n { margin-left: auto; font: 12px var(--mono); color: var(--fg-3); }
+.l-grp.all-done summary .n { color: var(--good); }
+.l-rows { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-1); overflow: hidden; margin-top: 4px; }
+.l-row { display: grid; grid-template-columns: 18px 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; padding: 6px 8px 6px 14px; cursor: pointer; transition: background-color 120ms var(--ease); }
+.l-row:hover { background: var(--bg-2); }
+.l-row + .l-row { border-top: 1px solid var(--line); }
+.l-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--good); cursor: pointer; }
+.l-row img, .l-row .kd { width: 18px; height: 18px; border-radius: 4px; }
+.l-row .kd { display: grid; place-items: center; }
+.l-row .kd::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.l-row .t { min-width: 0; display: flex; flex-direction: column; }
+.l-row .t b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 140ms var(--ease); }
+.l-row .t small { color: var(--fg-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l-row a { color: var(--fg-2); font-size: 13px; text-decoration: none; padding: 6px 10px; border-radius: 6px; white-space: nowrap; transition: background-color 140ms var(--ease), color 140ms var(--ease); }
+.l-row a:hover { background: var(--bg-3); color: var(--fg); }
+/* A web search is a fallback, so it stays quieter than a real download page. */
+.l-row a.web { color: var(--fg-3); }
+.l-row.done .t b { color: var(--fg-3); text-decoration: line-through; text-decoration-color: var(--fg-3); }
+.l-empty { margin-top: 40px; padding: 32px; text-align: center; color: var(--fg-3); border: 1px dashed var(--line-2); border-radius: 12px; }
+.l-foot { margin-top: 48px; color: var(--fg-3); font-size: 12px; text-align: center; }
+
+@media (max-width: 900px) {
+  .l-wrap { grid-template-columns: minmax(0, 1fr); }
+  .l-nav { display: none; }
+  .l-bar .search { width: 100%; }
+}
+@media (pointer: coarse) { .l-row { min-height: 56px; } }
+
+
+ .stage{container-type:size}
+ .legend{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+ .chip{flex:none}
+ @container (max-width:1150px){
+  .v-hint{display:none}
+  .search-wrap{width:230px}
+  .chip .n{display:none}
+ }
+ @container (max-width:980px){
+  .legend,.v-status{display:none}
+  .v-top{right:16px}
+  .search-wrap{max-width:100%}
+ }
+ @container (max-width:680px) or (max-height:420px){
+  .v-tools{top:auto;bottom:12px;right:50%;transform:translateX(50%);flex-direction:row}
+  .v-tools .sep{width:1px;height:auto;margin:6px 4px}
+  .v-status,.v-hint{display:none}
+  .v-top{z-index:3}
+  .results{max-height:max(120px,calc(100cqh - 84px))}
+ }
+ @container (max-height:320px){
+  .v-tools{right:10px;bottom:6px;transform:none}
+  .tool{height:32px;width:32px}
+ }
+ @media(max-width:680px){
+  .x-head{height:54px;gap:8px;padding:0 12px}
+  .x-head .mark,.x-title p{display:none}
+  .tabs button{padding:0 10px}
+  .l-wrap{padding:0 13px 60px}
+  .l-bar{gap:4px}
+  .l-row{gap:6px;padding-left:6px}
+  .viewer[data-panel=bottom] .panel{max-height:46vh}
+  .viewer[data-panel=bottom] .panel-in{display:block;overflow:auto}
+  .viewer[data-panel=bottom] .p-kids{border:0;padding-top:0}
+  .p-head,.p-body{padding:12px 16px}
+  .trail{margin-bottom:5px}
+  .p-title .kind{display:none}
+  .p-close{top:12px;right:14px}
+  .p-body{gap:10px}
+  .search input{font-size:16px}
+  .l-bar .seg button{padding:0 8px}
+ }
+ .preview .legend,.preview .v-hint,.preview .v-status,.preview .v-tools,.preview .l-nav,.preview .l-bar,.preview .l-top p,.preview .x-title p,.preview .v-top{display:none}
+ .preview .l-wrap{grid-template-columns:1fr}
+ .preview .l-top h2{font-size:21px}
+ .preview .l-main{padding-top:16px}
+ .preview .l-sec{margin-top:14px}
+ .preview .l-grp{margin-top:4px}
+ .preview.searching .v-top{display:flex}
+ .preview .results{width:100%}
+ .preview .x-head{height:50px}
+ .preview .x-title h1{font:500 13px var(--mono)}
+ .preview .tabs{display:none}
+ .preview .x-head .mark{display:block;width:21px}
+ .preview .x-title h1:after{content:" · Sample PC";color:var(--fg-3)}
+ @media(max-width:470px){.preview .x-title h1:after{content:""}}
+ </style>
+</head>
+<body>
+<header class="x-head">
+  <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <g fill="none" stroke-width="1.6" stroke-linecap="round">
+        <path d="M16 16 6.5 8.5" stroke="var(--c-apps)"/><path d="M16 16 26 7" stroke="var(--c-ai)"/>
+        <path d="M16 16 27.5 21" stroke="var(--c-browsers)"/><path d="M16 16 9 26.5" stroke="var(--c-files)"/>
+        <path d="M16 16 19.5 28" stroke="var(--c-dev)"/>
+      </g>
+      <circle cx="6.5" cy="8.5" r="2.2" fill="var(--c-apps)"/><circle cx="26" cy="7" r="2.2" fill="var(--c-ai)"/>
+      <circle cx="27.5" cy="21" r="2.2" fill="var(--c-browsers)"/><circle cx="9" cy="26.5" r="2.2" fill="var(--c-files)"/>
+      <circle cx="19.5" cy="28" r="1.8" fill="var(--c-dev)"/>
+      <circle cx="16" cy="16" r="5" fill="var(--accent)"/>
+    </svg>
+  <div class="x-title"><h1>STUDIO</h1><p class="mono num" id="x-sub"></p></div>
+  <div class="tabs" role="tablist" aria-label="View">
+    <button type="button" role="tab" id="tab-map" aria-controls="x-map-tab" data-tab="map" aria-selected="true">Map</button>
+    <button type="button" role="tab" id="tab-list" aria-controls="x-list" data-tab="list" aria-selected="false" tabindex="-1">Reinstall list</button>
+  </div>
+</header>
+<main class="x-main">
+  <section id="x-map-tab" role="tabpanel" aria-labelledby="tab-map"><div id="x-map"></div></section>
+  <section id="x-list" class="list" role="tabpanel" aria-labelledby="tab-list" hidden></section>
+</main>
+<script type="application/json" id="wimap-data">{"v":1,"machine":"STUDIO","os":"Windows 11 Pro 25H2 · build 26200","at":"2026-11-20T09:41:00.000Z","ms":4870,"root":{"n":"STUDIO","k":"root","c":[{"n":"Apps","k":"cat","ck":"apps","c":[{"n":"AI and assistants","k":"group","s":1365918187,"c":[{"n":"ChatGPT","k":"app","b":"OpenAI","v":"1.2026.31","p":"C:\\Program Files\\ChatGPT","t":"2026-08-15","s":404328110,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\ChatGPT\\resources","s":386362799},{"n":"locales","k":"folder","p":"C:\\Program Files\\ChatGPT\\locales","s":15857934},{"n":"ChatGPT.exe","k":"exe","p":"C:\\Program Files\\ChatGPT\\x.exe","s":2107377}]},{"n":"Claude","k":"app","b":"Anthropic, PBC","v":"0.14.2","p":"C:\\Program Files\\Claude","t":"2026-07-23","s":700238109,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Claude\\resources","s":315953881},{"n":"bin","k":"folder","p":"C:\\Program Files\\Claude\\bin","s":287767829},{"n":"locales","k":"folder","p":"C:\\Program Files\\Claude\\locales","s":32954247},{"n":"Claude.exe","k":"exe","p":"C:\\Program Files\\Claude\\x.exe","s":63562152}]},{"n":"Ollama","k":"app","b":"Ollama","v":"0.9.1","p":"C:\\Program Files\\Ollama","t":"2026-07-13","s":261351968,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Ollama\\resources","s":158276377},{"n":"bin","k":"folder","p":"C:\\Program Files\\Ollama\\bin","s":24586115},{"n":"locales","k":"folder","p":"C:\\Program Files\\Ollama\\locales","s":31222973},{"n":"Ollama.exe","k":"exe","p":"C:\\Program Files\\Ollama\\x.exe","s":47266503}]}]},{"n":"Browsers","k":"group","s":1441588015,"c":[{"n":"Google Chrome","k":"app","b":"Google LLC","v":"141.0.7390.66","p":"C:\\Program Files\\Google\\Chrome","t":"2026-07-18","s":910432964,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Google\\Chrome\\resources","s":339055767},{"n":"bin","k":"folder","p":"C:\\Program Files\\Google\\Chrome\\bin","s":387365949},{"n":"locales","k":"folder","p":"C:\\Program Files\\Google\\Chrome\\locales","s":9750999},{"n":"Chrome.exe","k":"exe","p":"C:\\Program Files\\Google\\Chrome\\x.exe","s":174260249}],"u":"https://www.google.com/chrome/"},{"n":"Mozilla Firefox","k":"app","b":"Mozilla","v":"144.0","p":"C:\\Program Files\\Mozilla Firefox","t":"2026-04-23","s":531155051,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Mozilla Firefox\\resources","s":382703195},{"n":"locales","k":"folder","p":"C:\\Program Files\\Mozilla Firefox\\locales","s":38578889},{"n":"MozillaFirefox.exe","k":"exe","p":"C:\\Program Files\\Mozilla Firefox\\x.exe","s":109872967}],"u":"https://www.mozilla.org/firefox/"}]},{"n":"Code and dev","k":"group","s":1971509578,"c":[{"n":"Visual Studio Code","k":"app","b":"Microsoft Corporation","v":"1.105.1","p":"C:\\Program Files\\Microsoft VS Code","t":"2026-03-26","s":146048077,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Microsoft VS Code\\resources","s":65771018},{"n":"locales","k":"folder","p":"C:\\Program Files\\Microsoft VS Code\\locales","s":16166300},{"n":"MicrosoftVSCode.exe","k":"exe","p":"C:\\Program Files\\Microsoft VS Code\\x.exe","s":64110759}],"u":"https://code.visualstudio.com"},{"n":"Git","k":"app","b":"The Git Development Community","v":"2.51.0","p":"C:\\Program Files\\Git","t":"2026-03-16","s":450035334,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Git\\resources","s":306446688},{"n":"locales","k":"folder","p":"C:\\Program Files\\Git\\locales","s":37460189},{"n":"Git.exe","k":"exe","p":"C:\\Program Files\\Git\\x.exe","s":106128457}]},{"n":"Docker Desktop","k":"app","b":"Docker Inc.","v":"4.47.0","p":"C:\\Program Files\\Docker\\Docker","t":"2026-04-10","s":312366971,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Docker\\Docker\\resources","s":177979339},{"n":"bin","k":"folder","p":"C:\\Program Files\\Docker\\Docker\\bin","s":25000334},{"n":"locales","k":"folder","p":"C:\\Program Files\\Docker\\Docker\\locales","s":12324172},{"n":"Docker.exe","k":"exe","p":"C:\\Program Files\\Docker\\Docker\\x.exe","s":97063126}]},{"n":"Python 3.12.7","k":"app","b":"Python Software Foundation","v":"3.12.7","p":"C:\\Program Files\\Python312","t":"2026-05-08","s":538105423,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Python312\\resources","s":387858256},{"n":"locales","k":"folder","p":"C:\\Program Files\\Python312\\locales","s":24138136},{"n":"Python312.exe","k":"exe","p":"C:\\Program Files\\Python312\\x.exe","s":126109031}]},{"n":"Node.js","k":"app","b":"Node.js Foundation","v":"22.11.0","p":"C:\\Program Files\\nodejs","t":"2026-03-25","s":524953773,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\nodejs\\resources","s":179025705},{"n":"bin","k":"folder","p":"C:\\Program Files\\nodejs\\bin","s":258358023},{"n":"locales","k":"folder","p":"C:\\Program Files\\nodejs\\locales","s":17448313},{"n":"nodejs.exe","k":"exe","p":"C:\\Program Files\\nodejs\\x.exe","s":70121732}]}]},{"n":"Design and creative","k":"group","s":1630614818,"c":[{"n":"Blender","k":"app","b":"Blender Foundation","v":"4.5.2","p":"C:\\Program Files\\Blender Foundation\\Blender 4.5","t":"2026-06-19","s":695906367,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Blender Foundation\\Blender 4.5\\resources","s":362260565},{"n":"bin","k":"folder","p":"C:\\Program Files\\Blender Foundation\\Blender 4.5\\bin","s":217542740},{"n":"locales","k":"folder","p":"C:\\Program Files\\Blender Foundation\\Blender 4.5\\locales","s":28552262},{"n":"Blender4.5.exe","k":"exe","p":"C:\\Program Files\\Blender Foundation\\Blender 4.5\\x.exe","s":87550800}]},{"n":"Figma","k":"app","b":"Figma, Inc.","v":"125.8.8","p":"C:\\Program Files\\Figma","t":"2026-06-10","s":376362687,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Figma\\resources","s":167662472},{"n":"locales","k":"folder","p":"C:\\Program Files\\Figma\\locales","s":31235099},{"n":"Figma.exe","k":"exe","p":"C:\\Program Files\\Figma\\x.exe","s":177465116}]},{"n":"OBS Studio","k":"app","b":"OBS Project","v":"31.1.2","p":"C:\\Program Files\\obs-studio","t":"2026-09-03","s":312118390,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\obs-studio\\resources","s":165454668},{"n":"bin","k":"folder","p":"C:\\Program Files\\obs-studio\\bin","s":48451987},{"n":"locales","k":"folder","p":"C:\\Program Files\\obs-studio\\locales","s":34409272},{"n":"obs-studio.exe","k":"exe","p":"C:\\Program Files\\obs-studio\\x.exe","s":63802463}]},{"n":"Krita","k":"app","b":"Krita Foundation","v":"5.2.13","p":"C:\\Program Files\\Krita","t":"2026-07-04","s":246227374,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Krita\\resources","s":66187687},{"n":"bin","k":"folder","p":"C:\\Program Files\\Krita\\bin","s":93912760},{"n":"locales","k":"folder","p":"C:\\Program Files\\Krita\\locales","s":8101235},{"n":"Krita.exe","k":"exe","p":"C:\\Program Files\\Krita\\x.exe","s":78025692}]}]},{"n":"Games and launchers","k":"group","s":1225130728,"c":[{"n":"Steam","k":"app","b":"Valve Corporation","v":"2.10.91.91","p":"C:\\Program Files\\Steam","t":"2026-09-24","s":718510896,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Steam\\resources","s":249540677},{"n":"bin","k":"folder","p":"C:\\Program Files\\Steam\\bin","s":371255701},{"n":"locales","k":"folder","p":"C:\\Program Files\\Steam\\locales","s":10299981},{"n":"Steam.exe","k":"exe","p":"C:\\Program Files\\Steam\\x.exe","s":87414537}]},{"n":"Epic Games Launcher","k":"app","b":"Epic Games, Inc.","v":"18.11.0","p":"C:\\Program Files\\Epic Games\\Launcher","t":"2026-03-03","s":506619832,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Epic Games\\Launcher\\resources","s":319741101},{"n":"locales","k":"folder","p":"C:\\Program Files\\Epic Games\\Launcher\\locales","s":15350896},{"n":"Launcher.exe","k":"exe","p":"C:\\Program Files\\Epic Games\\Launcher\\x.exe","s":171527835}]}]},{"n":"Music and video","k":"group","s":819414459,"c":[{"n":"Spotify","k":"app","b":"Spotify AB","v":"1.2.74","p":"C:\\Program Files\\Spotify","t":"2026-07-07","s":481975895,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Spotify\\resources","s":259525030},{"n":"bin","k":"folder","p":"C:\\Program Files\\Spotify\\bin","s":206323698},{"n":"locales","k":"folder","p":"C:\\Program Files\\Spotify\\locales","s":13734427},{"n":"Spotify.exe","k":"exe","p":"C:\\Program Files\\Spotify\\x.exe","s":2392740}]},{"n":"VLC media player","k":"app","b":"VideoLAN","v":"3.0.21","p":"C:\\Program Files\\VideoLAN\\VLC","t":"2026-05-01","s":337438564,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\VideoLAN\\VLC\\resources","s":100238227},{"n":"bin","k":"folder","p":"C:\\Program Files\\VideoLAN\\VLC\\bin","s":51497998},{"n":"locales","k":"folder","p":"C:\\Program Files\\VideoLAN\\VLC\\locales","s":18966723},{"n":"VLC.exe","k":"exe","p":"C:\\Program Files\\VideoLAN\\VLC\\x.exe","s":166735616}]}]},{"n":"Chat and calls","k":"group","s":1395562370,"c":[{"n":"Discord","k":"app","b":"Discord Inc.","v":"1.0.9211","p":"C:\\Program Files\\Discord","t":"2026-10-06","s":479498645,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Discord\\resources","s":267910201},{"n":"locales","k":"folder","p":"C:\\Program Files\\Discord\\locales","s":39084723},{"n":"Discord.exe","k":"exe","p":"C:\\Program Files\\Discord\\x.exe","s":172503721}]},{"n":"Slack","k":"app","b":"Slack Technologies","v":"4.46.99","p":"C:\\Program Files\\Slack","t":"2026-03-06","s":451092400,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Slack\\resources","s":238007748},{"n":"locales","k":"folder","p":"C:\\Program Files\\Slack\\locales","s":30176074},{"n":"Slack.exe","k":"exe","p":"C:\\Program Files\\Slack\\x.exe","s":182908578}]},{"n":"Zoom Workplace","k":"app","b":"Zoom Communications","v":"6.6.4","p":"C:\\Program Files\\Zoom","t":"2026-05-01","s":464971325,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Zoom\\resources","s":23942635},{"n":"bin","k":"folder","p":"C:\\Program Files\\Zoom\\bin","s":300105376},{"n":"locales","k":"folder","p":"C:\\Program Files\\Zoom\\locales","s":33480845},{"n":"Zoom.exe","k":"exe","p":"C:\\Program Files\\Zoom\\x.exe","s":107442469}]}]},{"n":"Office and notes","k":"group","s":1938834934,"c":[{"n":"Notion","k":"app","b":"Notion Labs, Inc.","v":"4.21.0","p":"C:\\Program Files\\Notion","t":"2026-01-24","s":793151351,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Notion\\resources","s":385638767},{"n":"bin","k":"folder","p":"C:\\Program Files\\Notion\\bin","s":374785329},{"n":"locales","k":"folder","p":"C:\\Program Files\\Notion\\locales","s":10041803},{"n":"Notion.exe","k":"exe","p":"C:\\Program Files\\Notion\\x.exe","s":22685452}]},{"n":"Obsidian","k":"app","b":"Dynalist Inc.","v":"1.9.14","p":"C:\\Program Files\\Obsidian","t":"2026-03-20","s":796744635,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Obsidian\\resources","s":416399893},{"n":"bin","k":"folder","p":"C:\\Program Files\\Obsidian\\bin","s":177210953},{"n":"locales","k":"folder","p":"C:\\Program Files\\Obsidian\\locales","s":40265504},{"n":"Obsidian.exe","k":"exe","p":"C:\\Program Files\\Obsidian\\x.exe","s":162868285}]},{"n":"LibreOffice","k":"app","b":"The Document Foundation","v":"25.8.2","p":"C:\\Program Files\\LibreOffice","t":"2026-09-16","s":348938948,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\LibreOffice\\resources","s":168321150},{"n":"locales","k":"folder","p":"C:\\Program Files\\LibreOffice\\locales","s":13858159},{"n":"LibreOffice.exe","k":"exe","p":"C:\\Program Files\\LibreOffice\\x.exe","s":166759639}]}]},{"n":"Files, cloud and downloads","k":"group","s":840167822,"c":[{"n":"7-Zip","k":"app","b":"Igor Pavlov","v":"25.01","p":"C:\\Program Files\\7-Zip","t":"2026-08-12","s":361379757,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\7-Zip\\resources","s":261474344},{"n":"locales","k":"folder","p":"C:\\Program Files\\7-Zip\\locales","s":32213545},{"n":"7-Zip.exe","k":"exe","p":"C:\\Program Files\\7-Zip\\x.exe","s":67691868}]},{"n":"Dropbox","k":"app","b":"Dropbox, Inc.","v":"233.4.4938","p":"C:\\Program Files\\Dropbox","t":"2026-09-25","s":478788065,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Dropbox\\resources","s":132185974},{"n":"bin","k":"folder","p":"C:\\Program Files\\Dropbox\\bin","s":266021812},{"n":"locales","k":"folder","p":"C:\\Program Files\\Dropbox\\locales","s":41410223},{"n":"Dropbox.exe","k":"exe","p":"C:\\Program Files\\Dropbox\\x.exe","s":39170056}]}]},{"n":"Security and privacy","k":"group","s":714933309,"c":[{"n":"Bitwarden","k":"app","b":"Bitwarden Inc.","v":"2025.10.0","p":"C:\\Program Files\\Bitwarden","t":"2026-06-21","s":320919044,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Bitwarden\\resources","s":271366995},{"n":"locales","k":"folder","p":"C:\\Program Files\\Bitwarden\\locales","s":10211710},{"n":"Bitwarden.exe","k":"exe","p":"C:\\Program Files\\Bitwarden\\x.exe","s":39340339}]},{"n":"Proton VPN","k":"app","b":"Proton AG","v":"4.2.1","p":"C:\\Program Files\\Proton\\VPN","t":"2026-02-18","s":394014265,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Proton\\VPN\\resources","s":203281901},{"n":"locales","k":"folder","p":"C:\\Program Files\\Proton\\VPN\\locales","s":12111351},{"n":"VPN.exe","k":"exe","p":"C:\\Program Files\\Proton\\VPN\\x.exe","s":178621013}]}]},{"n":"Tools and utilities","k":"group","s":1468816100,"c":[{"n":"PowerToys","k":"app","b":"Microsoft Corporation","v":"0.95.0","p":"C:\\Program Files\\PowerToys","t":"2026-08-01","s":513114834,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\PowerToys\\resources","s":236439113},{"n":"bin","k":"folder","p":"C:\\Program Files\\PowerToys\\bin","s":153360922},{"n":"locales","k":"folder","p":"C:\\Program Files\\PowerToys\\locales","s":23840271},{"n":"PowerToys.exe","k":"exe","p":"C:\\Program Files\\PowerToys\\x.exe","s":99474528}]},{"n":"ShareX","k":"app","b":"ShareX Team","v":"18.0.1","p":"C:\\Program Files\\ShareX","t":"2026-03-18","s":422222209,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\ShareX\\resources","s":228162869},{"n":"bin","k":"folder","p":"C:\\Program Files\\ShareX\\bin","s":123501366},{"n":"locales","k":"folder","p":"C:\\Program Files\\ShareX\\locales","s":12684064},{"n":"ShareX.exe","k":"exe","p":"C:\\Program Files\\ShareX\\x.exe","s":57873910}]},{"n":"Everything","k":"app","b":"voidtools","v":"1.4.1","p":"C:\\Program Files\\Everything","t":"2026-10-19","s":533479057,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Everything\\resources","s":33527455},{"n":"bin","k":"folder","p":"C:\\Program Files\\Everything\\bin","s":384143430},{"n":"locales","k":"folder","p":"C:\\Program Files\\Everything\\locales","s":33607762},{"n":"Everything.exe","k":"exe","p":"C:\\Program Files\\Everything\\x.exe","s":82200410}]}]},{"n":"Drivers and hardware","k":"group","s":603444951,"c":[{"n":"NVIDIA App","k":"app","b":"NVIDIA Corporation","v":"11.0.5.245","p":"C:\\Program Files\\NVIDIA Corporation\\NVIDIA App","t":"2026-09-01","s":531159506,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\NVIDIA Corporation\\NVIDIA App\\resources","s":12619551},{"n":"bin","k":"folder","p":"C:\\Program Files\\NVIDIA Corporation\\NVIDIA App\\bin","s":304262072},{"n":"locales","k":"folder","p":"C:\\Program Files\\NVIDIA Corporation\\NVIDIA App\\locales","s":33207675},{"n":"NVIDIAApp.exe","k":"exe","p":"C:\\Program Files\\NVIDIA Corporation\\NVIDIA App\\x.exe","s":181070208}]},{"n":"Realtek Audio Console","k":"app","b":"Realtek","v":"1.52.326","p":"C:\\Program Files\\Realtek\\Audio","t":"2026-01-17","s":72285445,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\Realtek\\Audio\\resources","s":35596749},{"n":"locales","k":"folder","p":"C:\\Program Files\\Realtek\\Audio\\locales","s":9215076},{"n":"Audio.exe","k":"exe","p":"C:\\Program Files\\Realtek\\Audio\\x.exe","s":27473620}]}]},{"n":"Runtimes and frameworks","k":"group","s":1121187165,"c":[{"n":"Microsoft Visual C++ 2015-2022 Redistributable (x64)","k":"app","b":"Microsoft Corporation","v":"14.44.35211","p":"C:\\Program Files\\VC Redist","t":"2026-07-07","s":270995377,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\VC Redist\\resources","s":82229845},{"n":"locales","k":"folder","p":"C:\\Program Files\\VC Redist\\locales","s":10147740},{"n":"VCRedist.exe","k":"exe","p":"C:\\Program Files\\VC Redist\\x.exe","s":178617792}]},{"n":"Microsoft .NET Desktop Runtime 8.0.21","k":"app","b":"Microsoft Corporation","v":"8.0.21","p":"C:\\Program Files\\dotnet","t":"2026-04-12","s":850191788,"c":[{"n":"resources","k":"folder","p":"C:\\Program Files\\dotnet\\resources","s":416908140},{"n":"bin","k":"folder","p":"C:\\Program Files\\dotnet\\bin","s":325256581},{"n":"locales","k":"folder","p":"C:\\Program Files\\dotnet\\locales","s":20752445},{"n":"dotnet.exe","k":"exe","p":"C:\\Program Files\\dotnet\\x.exe","s":87274622}]}]}],"s":16537122436},{"n":"AI","k":"cat","ck":"ai","c":[{"n":"Claude Code","k":"ai","p":"%USERPROFILE%\\.claude","d":"Anthropic's coding agent for the terminal and desktop","u":"https://claude.com/claude-code","c":[{"n":"MCP servers","k":"group","s":0,"c":[{"n":"github","k":"mcp","d":"npx · @modelcontextprotocol/server-github"},{"n":"filesystem","k":"mcp","d":"npx · @modelcontextprotocol/server-filesystem"},{"n":"playwright","k":"mcp","d":"npx · @playwright/mcp"},{"n":"linear","k":"mcp","d":"remote · mcp.linear.app"}]},{"n":"Plugins","k":"group","s":0,"c":[{"n":"frontend-design","k":"plugin","d":"Guides for building polished interfaces","v":"1.3.0","c":[{"n":"frontend-design","k":"skill","d":"Design and build web interfaces"},{"n":"review-ui","k":"cmd"}]},{"n":"commit-tools","k":"plugin","v":"0.8.2","c":[{"n":"commit","k":"cmd"},{"n":"changelog","k":"skill","d":"Write release notes from commits"}]}]},{"n":"Skills","k":"group","s":0,"c":[{"n":"pdf","k":"skill","d":"Read, fill and merge PDF files","p":"%USERPROFILE%\\.claude\\skills\\pdf"},{"n":"spreadsheets","k":"skill","d":"Create and edit .xlsx files","p":"%USERPROFILE%\\.claude\\skills\\spreadsheets"},{"n":"deploy-check","k":"skill","d":"Checks before a release","p":"%USERPROFILE%\\.claude\\skills\\deploy-check"}]},{"n":"Memory files","k":"group","s":2048,"c":[{"n":"CLAUDE.md","k":"doc","p":"%USERPROFILE%\\.claude\\CLAUDE.md","s":2048}]}]},{"n":"Codex","k":"ai","p":"%USERPROFILE%\\.codex","d":"OpenAI's coding agent","c":[{"n":"MCP servers","k":"group","s":0,"c":[{"n":"context7","k":"mcp","d":"npx · @upstash/context7-mcp"}]},{"n":"Memory files","k":"group","s":1400,"c":[{"n":"AGENTS.md","k":"doc","s":1400}]}]},{"n":"Cursor","k":"ai","p":"%USERPROFILE%\\.cursor","c":[{"n":"MCP servers","k":"group","s":0,"c":[{"n":"supabase","k":"mcp","d":"npx · @supabase/mcp-server-supabase"},{"n":"sentry","k":"mcp","d":"remote · mcp.sentry.dev"}]}]},{"n":"Gemini CLI","k":"ai","p":"%USERPROFILE%\\.gemini","c":[{"n":"MCP servers","k":"group","s":0,"c":[{"n":"github","k":"mcp","d":"npx · @modelcontextprotocol/server-github"}]}]},{"n":"Ollama","k":"ai","u":"https://ollama.com","c":[{"n":"Models","k":"group","s":10595231334.400002,"c":[{"n":"llama3.1:8b","k":"model","s":5261334937.6},{"n":"qwen2.5-coder:7b","k":"model","s":5046586572.8},{"n":"nomic-embed-text:latest","k":"model","s":287309824}]}]}]},{"n":"Browsers","k":"cat","ck":"browsers","c":[{"n":"Chrome","k":"browser","d":"Profile: Alex","c":[{"n":"Bookmarks","k":"group","s":0,"c":[{"n":"Work","k":"bmf","c":[{"n":"Linear","k":"bm","u":"https://linear.app"},{"n":"Figma","k":"bm","u":"https://www.figma.com"},{"n":"GitHub","k":"bm","u":"https://github.com"},{"n":"Vercel","k":"bm","u":"https://vercel.com"}]},{"n":"Reading","k":"bmf","c":[{"n":"Hacker News","k":"bm","u":"https://news.ycombinator.com"},{"n":"MDN Web Docs","k":"bm","u":"https://developer.mozilla.org"},{"n":"Smashing Magazine","k":"bm","u":"https://www.smashingmagazine.com"}]},{"n":"Design","k":"bmf","c":[{"n":"Dribbble","k":"bm","u":"https://dribbble.com"},{"n":"Coolors","k":"bm","u":"https://coolors.co"},{"n":"Fonts In Use","k":"bm","u":"https://fontsinuse.com"}]}]},{"n":"Extensions","k":"group","s":0,"c":[{"n":"uBlock Origin Lite","k":"ext","v":"2025.1027","d":"Content blocker","u":"https://chromewebstore.google.com/"},{"n":"Bitwarden Password Manager","k":"ext","v":"2025.10.1","u":"https://chromewebstore.google.com/"},{"n":"Dark Reader","k":"ext","v":"4.9.110","u":"https://chromewebstore.google.com/"},{"n":"React Developer Tools","k":"ext","v":"6.1.5","u":"https://chromewebstore.google.com/"},{"n":"Grammarly","k":"ext","v":"14.1258.0","u":"https://chromewebstore.google.com/"}]}]},{"n":"Firefox","k":"browser","c":[{"n":"Extensions","k":"group","s":0,"c":[{"n":"uBlock Origin","k":"ext","v":"1.66.4"},{"n":"Multi-Account Containers","k":"ext","v":"8.3.0"}]}]},{"n":"Edge","k":"browser","c":[{"n":"Bookmarks","k":"group","s":0,"c":[{"n":"Outlook","k":"bm","u":"https://outlook.live.com"},{"n":"Microsoft 365","k":"bm","u":"https://www.office.com"}]}]}]},{"n":"Your files","k":"cat","ck":"files","c":[{"n":"Desktop","k":"folder","p":"%USERPROFILE%\\Desktop","s":29831060.6,"c":[{"n":"Screenshots","k":"folder","p":"%USERPROFILE%\\Desktop\\Screenshots","s":27629051},{"n":"Q4 plan.pdf","k":"file","p":"","s":2202009.6}]},{"n":"Documents","k":"folder","p":"%USERPROFILE%\\Documents","s":1300178781,"c":[{"n":"Projects","k":"folder","p":"%USERPROFILE%\\Documents\\Projects","s":846021831,"c":[{"n":"portfolio-site","k":"folder","p":"","s":98138368},{"n":"budget-app","k":"folder","p":"","s":339151404},{"n":"client-work","k":"folder","p":"","s":408732059}]},{"n":"Invoices","k":"folder","p":"","s":65712116},{"n":"Taxes","k":"folder","p":"","s":388354722},{"n":"Resume.docx","k":"file","p":"","s":90112}]},{"n":"Downloads","k":"folder","p":"%USERPROFILE%\\Downloads","s":598183355,"c":[{"n":"Installers","k":"folder","p":"","s":214404539},{"n":"wallpapers.zip","k":"file","p":"","s":327155712},{"n":"design-system.fig","k":"file","p":"","s":56623104}]},{"n":"Pictures","k":"folder","p":"%USERPROFILE%\\Pictures","s":396459263,"c":[{"n":"Camera Roll","k":"folder","p":"","s":53080245},{"n":"Wallpapers","k":"folder","p":"","s":89790089},{"n":"Screenshots","k":"folder","p":"","s":253588929}]},{"n":"Music","k":"folder","p":"%USERPROFILE%\\Music","s":73264503,"c":[{"n":"Playlists","k":"folder","p":"","s":73264503}]},{"n":"Videos","k":"folder","p":"%USERPROFILE%\\Videos","s":150595395,"c":[{"n":"Recordings","k":"folder","p":"","s":34682089},{"n":"Edits","k":"folder","p":"","s":115913306}]}]},{"n":"Drives","k":"cat","ck":"drives","c":[{"n":"Local disk (C:)","k":"drive","p":"C:\\","s":307090161664,"d":"NTFS · 286 GB used of 931 GB","c":[{"n":"Program Files","k":"folder","p":"C:\\Program Files","s":271923722},{"n":"Program Files (x86)","k":"folder","p":"C:\\Program Files (x86)","s":234178851},{"n":"Users","k":"folder","p":"C:\\Users","s":202681158},{"n":"Windows","k":"folder","p":"C:\\Windows","s":416849853},{"n":"ProgramData","k":"folder","p":"C:\\ProgramData","s":33493699}]},{"n":"Data (D:)","k":"drive","p":"D:\\","s":1299227607040,"d":"NTFS · 1210 GB used of 1863 GB","c":[{"n":"Games","k":"folder","p":"D:\\Games","s":174630182},{"n":"Projects","k":"folder","p":"D:\\Projects","s":133328660},{"n":"Archive","k":"folder","p":"D:\\Archive","s":3835469},{"n":"Footage","k":"folder","p":"D:\\Footage","s":4665003}]}]},{"n":"Dev kit","k":"cat","ck":"dev","c":[{"n":"Runtimes on PATH","k":"group","s":0,"c":[{"n":"Node.js","k":"runtime","v":"22.11.0"},{"n":"Python","k":"runtime","v":"3.12.7"},{"n":"Git","k":"runtime","v":"2.51.0"},{"n":".NET","k":"runtime","v":"8.0.21"},{"n":"Docker","k":"runtime","v":"28.4.0"},{"n":"GitHub CLI","k":"runtime","v":"2.81.0"}]},{"n":"Global npm packages","k":"group","s":0,"c":[{"n":"pnpm","k":"pkg","v":"10.18.0"},{"n":"typescript","k":"pkg","v":"5.9.3"},{"n":"vercel","k":"pkg","v":"48.2.0"}]},{"n":"VS Code extensions","k":"group","s":0,"c":[{"n":"Prettier","k":"vsx","d":"esbenp.prettier-vscode"},{"n":"ESLint","k":"vsx","d":"dbaeumer.vscode-eslint"},{"n":"GitLens","k":"vsx","d":"eamodio.gitlens"},{"n":"Python","k":"vsx","d":"ms-python.python"},{"n":"Tailwind CSS IntelliSense","k":"vsx","d":"bradlc.vscode-tailwindcss"}]},{"n":"WSL distros","k":"group","s":19327352832,"c":[{"n":"Ubuntu-24.04","k":"wsl","s":19327352832}]}]},{"n":"System","k":"cat","ck":"system","c":[{"n":"Starts with Windows","k":"group","s":0,"c":[{"n":"Discord","k":"startup","d":"for you"},{"n":"Spotify","k":"startup","d":"for you"},{"n":"Dropbox","k":"startup","d":"for you"},{"n":"ShareX","k":"startup","d":"for you"},{"n":"PowerToys","k":"startup","d":"for you"}]},{"n":"Fonts you installed","k":"group","s":0,"c":[{"n":"Inter","k":"font"},{"n":"JetBrains Mono","k":"font"},{"n":"Geist","k":"font"},{"n":"IBM Plex Sans","k":"font"}]}]}]},"icons":{},"export":{"title":"STUDIO","at":"2026-12-19T18:27:48.739Z"}}</script>
+<script>/* Wimap search: language-neutral matching and ranking.
+   Works in the browser (window.WimapSearch) and in Node for tests (module.exports). */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.WimapSearch = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // Letters that Unicode decomposition does not split into base + accent.
+  const FOLD = { 'ß': 'ss', 'ẞ': 'ss', 'ı': 'i', 'İ': 'i', 'ł': 'l', 'Ł': 'l', 'ø': 'o', 'Ø': 'o', 'đ': 'd', 'Đ': 'd', 'æ': 'ae', 'Æ': 'ae', 'œ': 'oe', 'Œ': 'oe', 'þ': 'th', 'ð': 'd' };
+  const FOLD_RX = /[ßẞıİłŁøØđĐæÆœŒþð]/g;
+  const MARKS = /[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0591-\u05c7\u3099\u309a]/g;
+
+  /** Lower-case, accent-free, width-folded text, so "Résumé", "RESUME" and "ｒｅｓｕｍｅ" all match "resume". */
+  function normalize(s) {
+    if (!s) return '';
+    return String(s).replace(FOLD_RX, c => FOLD[c]).normalize('NFKD').replace(MARKS, '').toLowerCase();
+  }
+
+  // Word starts: after a space, punctuation, path separator, or a lower-to-upper case change in the original.
+  function wordStarts(original, norm) {
+    const starts = new Set([0]);
+    for (let i = 1; i < norm.length; i++) {
+      const p = norm[i - 1];
+      if (/[\s\-_.\/\\:@()[\]·,+]/.test(p)) starts.add(i);
+    }
+    // camelCase and PascalCase boundaries from the original text, when lengths line up.
+    if (original && original.length === norm.length) {
+      for (let i = 1; i < original.length; i++) {
+        const a = original[i - 1], b = original[i];
+        if (a === a.toLowerCase() && a !== a.toUpperCase() && b === b.toUpperCase() && b !== b.toLowerCase()) starts.add(i);
+      }
+    }
+    return starts;
+  }
+
+  const KIND_ALIAS = {
+    app: ['app', 'store', 'game'], apps: ['app', 'store', 'game'], game: ['game'], folder: ['folder'], file: ['file', 'exe'],
+    exe: ['exe'], program: ['exe'], ai: ['ai'], tool: ['ai'], mcp: ['mcp'], server: ['mcp'], plugin: ['plugin'], skill: ['skill'],
+    agent: ['agent'], command: ['cmd'], cmd: ['cmd'], model: ['model'], browser: ['browser'], profile: ['profile'],
+    bookmark: ['bm', 'bmf'], bm: ['bm', 'bmf'], extension: ['ext', 'vsx'], ext: ['ext', 'vsx'], drive: ['drive'],
+    runtime: ['runtime'], package: ['pkg'], pkg: ['pkg'], font: ['font'], startup: ['startup'], wsl: ['wsl'],
+  };
+
+  const KIND_WEIGHT = {
+    app: 12, store: 12, game: 12, browser: 14, ai: 12, ext: 10, plugin: 10, mcp: 10, vsx: 8, runtime: 8, model: 8,
+    skill: 6, pkg: 6, drive: 6, bm: 2, exe: -12, file: -10, more: -20,
+  };
+
+  /**
+   * Parses a query into terms and filters.
+   * Supports "quoted phrases", in:<branch> (apps, ai, browsers, files, drives, dev, system) and is:<kind>.
+   */
+  function parseQuery(q) {
+    const out = { terms: [], branch: null, kinds: null };
+    const rx = /"([^"]*)"|(\S+)/g;
+    let m;
+    while ((m = rx.exec(String(q || '')))) {
+      const raw = m[1] !== undefined ? m[1] : m[2];
+      const f = m[1] === undefined && /^(in|is|type):(.+)$/i.exec(raw);
+      if (f) {
+        const key = f[1].toLowerCase(), val = normalize(f[2]);
+        if (key === 'in') out.branch = val;
+        else out.kinds = KIND_ALIAS[val] || [val];
+        continue;
+      }
+      const t = normalize(raw).trim();
+      if (t) out.terms.push(t);
+    }
+    return out;
+  }
+
+  /** Cached, normalized text for one node. Fields: name, by (publisher), detail, path, url, version. */
+  function prepare(raw) {
+    const name = normalize(raw.n);
+    return {
+      name, nameStarts: wordStarts(raw.n, name),
+      by: normalize(raw.b), detail: normalize(raw.d), path: normalize(raw.p),
+      url: normalize(hostOf(raw.u)), version: normalize(raw.v),
+    };
+  }
+
+  function hostOf(u) {
+    if (!u) return '';
+    const m = /^[a-z]+:\/\/([^/?#]+)/i.exec(u);
+    return m ? m[1].replace(/^www\./i, '') : u;
+  }
+
+  function bestInName(p, t) {
+    if (p.name === t) return 120;
+    if (p.name.startsWith(t)) return 90;
+    let i = p.name.indexOf(t), best = 0;
+    while (i !== -1) {
+      best = Math.max(best, p.nameStarts.has(i) ? 70 : 45);
+      if (best === 70) break;
+      i = p.name.indexOf(t, i + 1);
+    }
+    return best;
+  }
+
+  /** Score for one term; 0 means the term is not in this node. */
+  function scoreTerm(p, t) {
+    const n = bestInName(p, t);
+    if (n) return n;
+    if (p.by.includes(t)) return 28;
+    if (p.url.includes(t)) return 24;
+    if (p.detail.includes(t)) return 20;
+    if (p.version && p.version.startsWith(t)) return 16;
+    if (p.path.includes(t)) return 12;
+    return 0;
+  }
+
+  /** Letters of the term appear in order in the name ("vscd" finds "VS Code"). Used only when nothing matches exactly. */
+  function subsequence(name, t) {
+    let j = 0;
+    for (let i = 0; i < name.length && j < t.length; i++) if (name[i] === t[j]) j++;
+    return j === t.length;
+  }
+
+  /**
+   * Ranks nodes for a query.
+   * @param items array of { raw, depth, cat, kind } (any object with these fields)
+   * @param cache Map used to keep prepared text between calls
+   * @returns array of { item, score }, best first
+   */
+  function rank(items, query, cache, limit = 500) {
+    const q = typeof query === 'string' ? parseQuery(query) : query;
+    if (!q.terms.length && !q.kinds && !q.branch) return [];
+    const out = [];
+    for (const it of items) {
+      if (q.branch && it.cat !== q.branch) continue;
+      if (q.kinds && !q.kinds.includes(it.kind)) continue;
+      let p = cache.get(it);
+      if (!p) { p = prepare(it.raw); cache.set(it, p); }
+      let score = 0, ok = true;
+      for (const t of q.terms) {
+        const s = scoreTerm(p, t);
+        if (!s) { ok = false; break; }
+        score += s;
+      }
+      if (!ok) continue;
+      // Shorter names and shallower items win ties: "Chrome" before "Chrome Remote Desktop Host".
+      // Things people install rank above the files inside them: "Google Chrome" before "chrome.exe".
+      score += Math.max(0, 12 - p.name.length / 4) - it.depth * 0.5 + (KIND_WEIGHT[it.kind] || 0);
+      out.push({ item: it, score });
+    }
+    if (!out.length && q.terms.length === 1 && q.terms[0].length >= 3) {
+      const t = q.terms[0];
+      for (const it of items) {
+        if (q.branch && it.cat !== q.branch) continue;
+        if (q.kinds && !q.kinds.includes(it.kind)) continue;
+        const p = cache.get(it) || prepare(it.raw);
+        if (subsequence(p.name, t)) out.push({ item: it, score: 1 - p.name.length / 1000, fuzzy: true });
+      }
+    }
+    out.sort((a, b) => b.score - a.score);
+    return out.length > limit ? out.slice(0, limit) : out;
+  }
+
+  /** Ranges in the original name to highlight for the query terms. */
+  function highlight(name, terms) {
+    const norm = normalize(name);
+    if (norm.length !== name.length) return [];
+    const ranges = [];
+    for (const t of terms) {
+      const i = norm.indexOf(t);
+      if (i !== -1) ranges.push([i, i + t.length]);
+    }
+    ranges.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const r of ranges) {
+      const last = merged[merged.length - 1];
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else merged.push(r.slice());
+    }
+    return merged;
+  }
+
+  return { normalize, parseQuery, rank, highlight, prepare, scoreTerm };
+});
+
+/* Wimap map renderer: a canvas radial tree with folding, rotation, touch gestures and animated layout.
+   Shared by the app and by exported HTML files, so it has no dependencies.
+
+   Coordinates: every node has a polar position (radius r, angle th) around the root at the world origin.
+   The view adds a rotation (view.r), a zoom (view.k) and a screen offset (view.x, view.y).
+   Frames are drawn only when something changed, so an idle map costs nothing. */
+(function (global) {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const EASE = t => 1 - Math.pow(1 - t, 4);
+  const EXPO = t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)); // fast start, long soft landing
+  const clamp01 = t => (t < 0 ? 0 : t > 1 ? 1 : t);
+  const FONT = '"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif';
+  const MONO = '"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace';
+  const MAX_LABEL = 38;
+  const K_MIN = 0.03, K_MAX = 8;
+  const HUB = 46;
+
+  const clip = s => (s.length > MAX_LABEL ? s.slice(0, MAX_LABEL - 1) + '…' : s);
+  const clampK = k => Math.min(K_MAX, Math.max(K_MIN, k));
+  const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function css(name, fallback) {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  }
+
+  class WMap {
+    constructor(canvas, opts = {}) {
+      this.cv = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.mctx = document.createElement('canvas').getContext('2d'); // text measuring only
+      this.opts = opts;
+      this.prefs = { labelScale: 1, icons: true, links: 'curved', motion: !reducedMotion(), rotateGestures: true, ...(opts.prefs || {}) };
+      this.view = { k: 1, x: 0, y: 0, r: 0 };
+      this.nodes = [];
+      this.visible = [];
+      this.exiting = [];
+      this.hover = null;
+      this.selected = null;
+      this.matches = null;
+      this.matchPath = null;
+      this.hiddenCats = new Set();
+      this.images = new Map();
+      this.icons = {};
+      this.anim = null;
+      this.viewAnim = null;
+      this.goal = null;      // smooth wheel target
+      this.inertia = null;   // fling after a pan
+      this.raf = 0;
+      this.dirty = true;
+      this.w = 0; this.h = 0; this.dpr = 1;
+      this.readColors();
+      this.bindPointer();
+      new ResizeObserver(() => this.resize()).observe(canvas);
+      this.resize();
+    }
+
+    readColors() {
+      this.col = {
+        bg: css('--map-bg', '#0e0f11'), fg: css('--fg', '#ededf0'), fg2: css('--fg-2', '#a3a4ab'), fg3: css('--fg-3', '#82838b'),
+        accent: css('--accent', '#ff8a4c'), ink: css('--accent-ink', '#1a0e07'),
+        cats: {
+          apps: css('--c-apps', '#6ea8fe'), ai: css('--c-ai', '#c4a1ff'), browsers: css('--c-browsers', '#5fd4c4'),
+          files: css('--c-files', '#f2c66d'), drives: css('--c-drives', '#a7b0be'), dev: css('--c-dev', '#86d98a'), system: css('--c-system', '#f2968c'),
+        },
+      };
+    }
+
+    setPrefs(p) {
+      if (p.labelScale !== undefined && p.labelScale !== this.prefs.labelScale) for (const n of this.nodes) n.cw = undefined;
+      Object.assign(this.prefs, p);
+      this.invalidate();
+    }
+
+    /* ---------- data ---------- */
+
+    setData(root, icons = {}, { openDepth = 2, keepView = false } = {}) {
+      if (icons !== this.icons) this.images.clear();
+      this.icons = icons || {};
+      this.nodes = [];
+      let id = 0;
+      const walk = (raw, parent, depth, cat, index) => {
+        const name = String(raw.n ?? '');
+        const n = {
+          id: id++, raw, name, kind: raw.k, parent, depth, index, kids: [],
+          cat: depth === 1 ? (raw.ck || 'apps') : cat, open: depth < openDepth,
+          r: 0, th: 0, cr: 0, cth: 0, fr: 0, fth: 0, px: 0, py: 0, pa: 0, vk: [],
+          label: clip(name), lw: undefined, cw: undefined, vis: false, exit: false,
+          g: 1, gt: 1, // entrance progress (eased, raw); 1 outside the intro
+        };
+        this.nodes.push(n);
+        if (Array.isArray(raw.c)) raw.c.forEach((c, i) => n.kids.push(walk(c, n, depth + 1, n.cat, i)));
+        n.total = n.kids.reduce((a, k) => a + k.total, 0) + n.kids.length;
+        return n;
+      };
+      this.root = walk(root, null, 0, null, 0);
+      this.visible = []; this.exiting = []; this.anim = null; this.anchor = null;
+      this.selected = this.hover = null;
+      this.matches = this.matchPath = null;
+      this.layout(true);
+      if (!keepView) this.fit(false);
+      this.invalidate();
+    }
+
+    /** Add or replace one category branch while a scan is running, keeping what is already open. */
+    putBranch(raw, icons) {
+      if (!this.root) return;
+      Object.assign(this.icons, icons || {});
+      const rootRaw = this.root.raw;
+      rootRaw.c = rootRaw.c || [];
+      const i = rootRaw.c.findIndex(c => c.ck === raw.ck);
+      if (i >= 0) rootRaw.c[i] = raw; else rootRaw.c.push(raw);
+      const order = this.opts.order || [];
+      rootRaw.c.sort((a, b) => order.indexOf(a.ck) - order.indexOf(b.ck));
+      const prev = new Map(this.nodes.map(n => [this.key(n), n]));
+      this.setData(rootRaw, this.icons, { openDepth: 2, keepView: true });
+      for (const n of this.nodes) {
+        const p = prev.get(this.key(n));
+        if (p) { n.cr = p.cr; n.cth = p.cth; n.open = p.open || n.depth < 2; continue; }
+        const pp = n.parent && prev.get(this.key(n.parent));
+        if (pp) { n.cr = pp.cr; n.cth = pp.cth; }
+      }
+      this.layout(false);
+    }
+
+    /** Stable identity across reloads: category key plus names along the path. */
+    key(n) {
+      const a = [];
+      for (let x = n; x && x.depth > 0; x = x.parent) a.push(x.depth === 1 ? x.cat : x.name + '#' + x.index);
+      return a.reverse().join('/');
+    }
+
+    /** Label widths are measured on first use; thousands of hidden nodes never pay for it. */
+    labelWidth(n) {
+      if (n.lw === undefined) {
+        this.mctx.font = n.depth === 1 ? `600 15px ${FONT}` : `500 12px ${FONT}`;
+        n.lw = this.mctx.measureText(n.label).width;
+      }
+      return n.lw * this.prefs.labelScale;
+    }
+
+    /* ---------- layout ---------- */
+
+    layout(instant) {
+      if (!this.root) return;
+      const shown = k => !(k.depth === 1 && this.hiddenCats.has(k.cat));
+      const weigh = n => {
+        n.vk = n.open ? n.kids.filter(shown) : [];
+        n.w = n.vk.length ? n.vk.reduce((a, k) => a + weigh(k), 0) : 1;
+        return n.w;
+      };
+      weigh(this.root);
+
+      // Leaves need about 16px of arc on the outermost ring, so the rings grow with the number of leaves.
+      let maxDepth = 0;
+      const deepest = n => { if (n.depth > maxDepth) maxDepth = n.depth; n.vk.forEach(deepest); };
+      deepest(this.root);
+      const R1 = 190, G = 200;
+      const ring = d => (d === 0 ? 0 : R1 + (d - 1) * G);
+      const gap = this.root.vk.length > 1 ? Math.max(1, this.root.w * 0.02) : 0;
+      const units = this.root.w + gap * this.root.vk.length;
+      this.scale = Math.max(1, (16 * units) / TAU / ring(Math.max(1, maxDepth)));
+
+      const vis = [];
+      const place = (n, a0, a1) => {
+        n.th = (a0 + a1) / 2;
+        n.r = ring(n.depth) * this.scale;
+        n.slot = a1 - a0;
+        vis.push(n);
+        if (!n.vk.length) return;
+        const isRoot = n.depth === 0;
+        const span = a1 - a0, total = isRoot ? units : n.w;
+        const pad = isRoot ? (gap / total) * span : 0;
+        let a = a0 + pad / 2;
+        for (const k of n.vk) {
+          const s = (k.w / total) * span;
+          place(k, a, a + s);
+          a += s + pad;
+        }
+      };
+      place(this.root, -Math.PI / 2, -Math.PI / 2 + TAU);
+      this.root.th = 0;
+
+      const animate = !instant && this.prefs.motion;
+      const prev = this.visible;
+      const wasVisible = new Set(prev);
+      for (const n of prev) n.vis = false;
+      for (const n of vis) n.vis = true;
+
+      for (const n of vis) {
+        n.exit = false;
+        if (!animate) { n.cr = n.r; n.cth = n.th; }
+        else if (!wasVisible.has(n)) {
+          // New nodes grow out of their nearest ancestor that was already on screen.
+          let a = n.parent; while (a && !wasVisible.has(a)) a = a.parent;
+          if (a) { n.cr = a.cr; n.cth = a.depth === 0 ? n.th : a.cth; }
+        }
+        n.fr = n.cr; n.fth = n.cth;
+        const d = n.th - n.fth;
+        if (d > Math.PI) n.fth += TAU; else if (d < -Math.PI) n.fth -= TAU;
+      }
+      this.exiting = [];
+      if (animate) {
+        for (const n of prev) {
+          if (n.vis) continue;
+          let a = n.parent; while (a && !a.vis) a = a.parent;
+          n.exit = true; n.fade = 1; n.fr = n.cr; n.fth = n.cth;
+          n.tr = a ? a.r : 0; n.tth = a && a.depth ? a.th : n.cth;
+          this.exiting.push(n);
+        }
+      }
+      this.visible = vis;
+      this.anim = animate ? { t0: performance.now(), dur: 480 } : null;
+      if (!animate) this.anchor = null;
+      this.invalidate();
+    }
+
+    /** Jump every running animation to its end (used before exporting an image). */
+    settle() {
+      for (const n of this.visible) { n.cr = n.r; n.cth = n.th; n.g = n.gt = 1; }
+      this.introAnim = null;
+      for (const n of this.exiting) n.exit = false;
+      this.exiting = []; this.anim = null; this.anchor = null;
+      if (this.viewAnim) { this.view = { ...this.viewAnim.to }; this.viewAnim = null; }
+      if (this.goal) { this.view = { ...this.goal }; this.goal = null; }
+      this.inertia = null;
+    }
+
+    /**
+     * One-time entrance: the hub grows in, branches sprout from its edge sweeping clockwise from the top,
+     * and each branch's children fan out from it while the view settles. Skipped when motion is off.
+     */
+    intro() {
+      if (!this.root || !this.prefs.motion) return;
+      this.settle();
+      const sweep = n => (((n.th + Math.PI / 2) % TAU) + TAU) % TAU / TAU; // 0 at the top, clockwise
+      let end = 0;
+      for (const n of this.visible) {
+        if (n.depth === 0) { n.idel = 0; n.idur = 700; }
+        else if (n.depth === 1) { n.idel = 160 + sweep(n) * 340; n.idur = 900; }
+        else { n.idel = n.parent.idel + 300 + Math.min(n.parent.vk.indexOf(n), 24) * 16; n.idur = 800; }
+        n.g = n.gt = 0;
+        end = Math.max(end, n.idel + n.idur);
+      }
+      const now = performance.now();
+      this.introAnim = { t0: now, end };
+      // The camera arrives with the map: from slightly smaller and turned, into place.
+      const to = { ...this.view }, cx = this.w / 2, cy = this.h / 2, f = 0.86, da = -0.16;
+      const c = Math.cos(da), sn = Math.sin(da), dx = (to.x - cx) * f, dy = (to.y - cy) * f;
+      const from = { k: to.k * f, r: to.r + da, x: cx + dx * c - dy * sn, y: cy + dx * sn + dy * c };
+      this.view = { ...from };
+      this.viewAnim = { from, to, t0: now, dur: Math.min(end, 1700), ease: EXPO };
+      this.invalidate();
+    }
+
+    /* ---------- interaction API ---------- */
+
+    toggle(n, anchor = true) {
+      if (!n || !n.kids.length || n.depth === 0) return;
+      n.open = !n.open;
+      this.relayout(anchor ? n : null);
+    }
+
+    openAll(n, limit = 2500) {
+      let count = 0;
+      const q = [n];
+      for (let i = 0; i < q.length && count < limit; i++) {
+        const x = q[i];
+        if (!x.kids.length) continue;
+        x.open = true;
+        count += x.kids.length;
+        for (const k of x.kids) q.push(k);
+      }
+      this.relayout(n);
+    }
+
+    foldAll(n) {
+      const fold = x => { if (x !== n && x.depth > 0) x.open = false; x.kids.forEach(fold); };
+      fold(n);
+      this.relayout(n);
+    }
+
+    reveal(n) { for (let a = n.parent; a; a = a.parent) a.open = true; }
+
+    relayout(anchor) {
+      // Keep the clicked node still on screen while everything else moves around it.
+      this.anchor = anchor ? { n: anchor, ...this.toScreen(anchor) } : null;
+      this.layout(false);
+    }
+
+    setCategoryHidden(cat, hidden) {
+      if (hidden) this.hiddenCats.add(cat); else this.hiddenCats.delete(cat);
+      this.relayout(null);
+    }
+
+    select(n) {
+      this.selected = n || null;
+      this.invalidate();
+      if (this.opts.onSelect) this.opts.onSelect(this.selected);
+    }
+
+    /** Light up nodes (and the branches holding them) without opening anything. */
+    setMatches(list) {
+      if (!list) { this.matches = this.matchPath = null; this.invalidate(); return; }
+      this.matches = new Set(list);
+      this.matchPath = new Set();
+      for (const h of list) for (let a = h; a && !this.matchPath.has(a); a = a.parent) this.matchPath.add(a);
+      this.invalidate();
+    }
+
+    /** Screen position of a node right now (mid-animation included). */
+    toScreen(n, view = this.view) {
+      const a = n.cth + view.r;
+      return { sx: Math.cos(a) * n.cr * view.k + view.x, sy: Math.sin(a) * n.cr * view.k + view.y };
+    }
+
+    /** Screen position a node will have once the layout settles. */
+    targetScreen(n, view = this.view) {
+      const a = n.th + view.r;
+      return { sx: Math.cos(a) * n.r * view.k + view.x, sy: Math.sin(a) * n.r * view.k + view.y };
+    }
+
+    centerOn(n, k) {
+      const kk = clampK(k || Math.max(this.view.k, 0.9));
+      const a = n.th + this.view.r;
+      const x = Math.cos(a) * n.r, y = Math.sin(a) * n.r;
+      const top = this.opts.padTop || 0;
+      this.tweenView({ k: kk, x: this.w / 2 - x * kk, y: top / 2 + this.h / 2 - y * kk, r: this.view.r });
+    }
+
+    /** Pan just enough to bring a node inside the viewport. */
+    ensureVisible(n, margin = 80) {
+      const { sx, sy } = this.targetScreen(n);
+      const top = (this.opts.padTop || 0) + margin;
+      let dx = 0, dy = 0;
+      if (sx < margin) dx = margin - sx; else if (sx > this.w - margin) dx = this.w - margin - sx;
+      if (sy < top) dy = top - sy; else if (sy > this.h - margin) dy = this.h - margin - sy;
+      if (dx || dy) this.tweenView({ ...this.view, x: this.view.x + dx, y: this.view.y + dy }, 320);
+    }
+
+    /** Bounding box of the settled layout in rotated world units, labels included. */
+    bounds(r = this.view.r) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of this.visible) {
+        const a = n.th + r;
+        const x = Math.cos(a) * n.r, y = Math.sin(a) * n.r;
+        const radial = !n.vk.length && n.depth > 0;
+        if (radial) {
+          const ext = 20 + Math.min(this.labelWidth(n), 260);
+          const ex = x + Math.cos(a) * ext, ey = y + Math.sin(a) * ext;
+          minX = Math.min(minX, x - 12, ex); maxX = Math.max(maxX, x + 12, ex);
+          minY = Math.min(minY, y - 12, ey); maxY = Math.max(maxY, y + 12, ey);
+        } else {
+          const ext = n.depth ? 20 + this.labelWidth(n) : HUB + 8;
+          minX = Math.min(minX, x - ext); maxX = Math.max(maxX, x + ext);
+          minY = Math.min(minY, y - (n.depth ? 16 : ext)); maxY = Math.max(maxY, y + (n.depth ? 16 : ext));
+        }
+      }
+      return { minX, minY, maxX, maxY };
+    }
+
+    fitView(w, h, { pad = 40, top = 0, r = this.view.r, maxK = 1 } = {}) {
+      const b = this.bounds(r);
+      const k = clampK(Math.min((w - pad * 2) / (b.maxX - b.minX), (h - pad * 2 - top) / (b.maxY - b.minY), maxK));
+      return { k, x: w / 2 - ((b.minX + b.maxX) / 2) * k, y: top + (h - top) / 2 - ((b.minY + b.maxY) / 2) * k, r };
+    }
+
+    fit(animate = true) {
+      if (!this.visible.length || !this.w) return;
+      const v = this.fitView(this.w, this.h, { pad:18, top: this.opts.padTop || 0 });
+      if (v.k < .6) {
+        // At overview scale, fit visible points instead of reserving space for hidden labels.
+        const bottom = this.w <= 680 || this.h <= 420 ? 72 : 18;
+        const top = 70;
+        const r = this.visible.reduce((max,n)=>Math.max(max,n.r),1);
+        v.k=clampK(Math.min(.61,(this.w-36)/(2*r),(this.h-top-bottom)/(2*r)));
+        v.x=this.w/2;
+        v.y=(this.h+top-bottom)/2;
+      }
+      if (animate) this.tweenView(v); else { this.view = v; this.invalidate(); }
+    }
+
+    zoomBy(f, cx = this.w / 2, cy = this.h / 2) {
+      const base = this.goal || this.view;
+      const k = clampK(base.k * f), s = k / base.k;
+      this.tweenView({ k, x: cx - (cx - base.x) * s, y: cy - (cy - base.y) * s, r: base.r }, 240);
+    }
+
+    /** Rotate the whole map around a screen point (the canvas centre by default). */
+    rotateBy(da, cx = this.w / 2, cy = this.h / 2, animate = true) {
+      const base = this.viewAnim ? this.viewAnim.to : this.goal || this.view;
+      const c = Math.cos(da), s = Math.sin(da);
+      const dx = base.x - cx, dy = base.y - cy;
+      const to = { k: base.k, r: base.r + da, x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
+      if (animate) this.tweenView(to, 300); else { this.viewAnim = null; this.goal = null; this.view = to; this.invalidate(); }
+    }
+
+    resetRotation() {
+      const r = wrapAngle(this.viewAnim ? this.viewAnim.to.r : this.view.r);
+      if (Math.abs(r) > 1e-4) this.rotateBy(-r);
+    }
+
+    tweenView(to, dur = 460) {
+      this.anchor = null; this.goal = null; this.inertia = null;
+      if (!this.prefs.motion) { this.viewAnim = null; this.view = { ...to }; this.invalidate(); return; }
+      const from = { ...this.view };
+      this.viewAnim = { from, to: { ...to, r: from.r + wrapAngle(to.r - from.r) }, t0: performance.now(), dur };
+      this.invalidate();
+    }
+
+    stopMotion() { this.viewAnim = null; this.goal = null; this.inertia = null; this.anchor = null; }
+
+    /* ---------- pointer, touch and wheel ---------- */
+
+    bindPointer() {
+      const cv = this.cv;
+      const pts = new Map();
+      let g = null;        // current gesture
+      let lastTap = null;  // for double-tap
+
+      const pair = () => {
+        const [a, b] = [...pts.values()];
+        return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x) };
+      };
+      const now = () => performance.now();
+
+      cv.addEventListener('pointerdown', e => {
+        if (e.button === 1) return;
+        cv.setPointerCapture(e.pointerId);
+        const p = this.local(e);
+        pts.set(e.pointerId, p);
+        this.stopMotion();
+        if (pts.size === 1) {
+          g = { mode: e.button === 2 || e.shiftKey ? 'spin' : 'pan', last: p, start: p, moved: false, touch: e.pointerType === 'touch', button: e.button, samples: [{ t: now(), x: p.x, y: p.y }] };
+        } else if (pts.size === 2) {
+          g = { mode: 'pinch', c0: pair(), v0: { ...this.view } };
+        }
+      });
+
+      cv.addEventListener('pointermove', e => {
+        const p = this.local(e);
+        if (!pts.has(e.pointerId)) { this.pendingHover = p; this.invalidate(); return; }
+        pts.set(e.pointerId, p);
+        if (!g) return;
+        if (g.mode === 'pinch') {
+          if (pts.size < 2) return;
+          const c = pair(), v = g.v0;
+          const k = clampK(v.k * (c.d / Math.max(1, g.c0.d)));
+          const dr = this.prefs.rotateGestures ? wrapAngle(c.a - g.c0.a) : 0;
+          // The map point under the starting midpoint stays under the fingers.
+          const wx = g.c0.x - v.x, wy = g.c0.y - v.y, s = k / v.k, cs = Math.cos(dr), sn = Math.sin(dr);
+          this.view = { k, r: v.r + dr, x: c.x - (wx * cs - wy * sn) * s, y: c.y - (wx * sn + wy * cs) * s };
+          this.invalidate();
+          return;
+        }
+        if (!g.moved && Math.hypot(p.x - g.start.x, p.y - g.start.y) > (g.touch ? 8 : 4)) {
+          g.moved = true;
+          cv.style.cursor = g.mode === 'spin' ? 'alias' : 'grabbing';
+        }
+        if (!g.moved) return;
+        if (g.mode === 'spin') {
+          const cx = this.w / 2, cy = this.h / 2;
+          const da = Math.atan2(p.y - cy, p.x - cx) - Math.atan2(g.last.y - cy, g.last.x - cx);
+          this.rotateBy(wrapAngle(da), cx, cy, false);
+        } else {
+          this.view.x += p.x - g.last.x; this.view.y += p.y - g.last.y;
+          g.samples.push({ t: now(), x: p.x, y: p.y });
+          if (g.samples.length > 8) g.samples.shift();
+          this.invalidate();
+        }
+        g.last = p;
+      });
+
+      const end = (e, cancelled) => {
+        if (!pts.has(e.pointerId)) return;
+        pts.delete(e.pointerId);
+        cv.style.cursor = this.hover ? 'pointer' : 'grab';
+        if (!g) return;
+        if (g.mode === 'pinch') {
+          // A finger still on the glass carries on as a pan.
+          const rest = [...pts.values()][0];
+          g = rest ? { mode: 'pan', last: rest, start: rest, moved: true, touch: true, samples: [] } : null;
+          return;
+        }
+        const gesture = g;
+        g = null;
+        if (cancelled) return;
+        if (!gesture.moved) {
+          if (gesture.button !== 2) this.tap(this.local(e), lastTap, t => { lastTap = t; });
+        } else if (gesture.mode === 'pan' && this.prefs.motion) this.fling(gesture.samples);
+      };
+      cv.addEventListener('pointerup', e => end(e, false));
+      cv.addEventListener('pointercancel', e => end(e, true));
+      cv.addEventListener('contextmenu', e => e.preventDefault());
+      cv.addEventListener('pointerleave', () => {
+        if (pts.size || !this.hover) return;
+        this.hover = null;
+        this.invalidate();
+      });
+
+      cv.addEventListener('wheel', e => {
+        e.preventDefault();
+        const p = this.local(e);
+        const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? this.h : 1;
+        const dy = e.deltaY * unit, dx = e.deltaX * unit;
+        this.viewAnim = null; this.inertia = null; this.anchor = null;
+        if (e.altKey) { this.rotateBy((dy || dx) * 0.004, p.x, p.y, false); return; }
+        const base = this.goal || { ...this.view };
+        // Sideways scrolling (precision touchpads) and Shift+wheel pan; everything else zooms.
+        if (!e.ctrlKey && (e.shiftKey || (dx !== 0 && Math.abs(dx) >= Math.abs(dy) * 0.5))) {
+          this.goal = { ...base, x: base.x - (e.shiftKey && !dx ? dy : dx), y: base.y - (e.shiftKey ? 0 : dy) };
+        } else {
+          const k = clampK(base.k * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0016))), s = k / base.k;
+          this.goal = { k, r: base.r, x: p.x - (p.x - base.x) * s, y: p.y - (p.y - base.y) * s };
+        }
+        if (!this.prefs.motion) { this.view = this.goal; this.goal = null; }
+        this.invalidate();
+      }, { passive: false });
+    }
+
+    tap(p, lastTap, setLast) {
+      const t = performance.now();
+      const n = this.hit(p.x, p.y);
+      const double = lastTap && t - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 24 && lastTap.n === n;
+      setLast(double ? null : { t, x: p.x, y: p.y, n });
+      if (double) {
+        // The first tap already opened or folded the node; the second one only zooms in on it.
+        if (n) this.centerOn(n, Math.max(this.view.k * 1.6, 1.1)); else this.zoomBy(1.8, p.x, p.y);
+        return;
+      }
+      if (!n) { this.select(null); return; }
+      this.select(n);
+      if (n.kids.length) this.toggle(n);
+    }
+
+    fling(samples) {
+      if (samples.length < 2) return;
+      const last = samples[samples.length - 1];
+      if (performance.now() - last.t > 60) return; // the finger stopped before lifting
+      const first = samples.find(s => last.t - s.t < 100) || samples[0];
+      const dt = last.t - first.t;
+      if (dt <= 0) return;
+      const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt;
+      if (Math.hypot(vx, vy) < 0.25) return;
+      this.inertia = { vx, vy, t: performance.now() };
+      this.invalidate();
+    }
+
+    local(e) { const r = this.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+    /** Node under a screen point: its dot, or the label that runs out from it. */
+    hit(sx, sy) {
+      const { k, x: vx, y: vy } = this.view;
+      const wx = (sx - vx) / k, wy = (sy - vy) / k;
+      const s = this.prefs.labelScale;
+      let best = null, bestD = Infinity;
+      for (const n of this.visible) {
+        const dx = wx - n.px, dy = wy - n.py;
+        const reach = Math.max(this.radius(n) + 3 / k, 8 / k);
+        if (Math.abs(dx) < reach && Math.abs(dy) < reach) {
+          const d = Math.hypot(dx, dy);
+          if (d < reach && d < bestD) { best = n; bestD = d; continue; }
+        }
+        if (n.depth === 0 || !this.labelShown(n, this.view)) continue;
+        if (!n.vk.length) {
+          const ux = Math.cos(n.pa), uy = Math.sin(n.pa);
+          const along = dx * ux + dy * uy;
+          if (along <= 0) continue;
+          const across = Math.abs(-dx * uy + dy * ux);
+          if (along < this.radius(n) + 8 + this.labelWidth(n) && across < 7 * s && across + 4 < bestD) { best = n; bestD = across + 4; }
+        } else {
+          const left = Math.cos(n.pa) < -0.01;
+          const w = this.labelWidth(n), fs = (n.depth === 1 ? 15 : 12.5) * s;
+          const x0 = left ? n.px - 10 - w : n.px + 10, x1 = left ? n.px - 10 : n.px + 10 + w;
+          if (wx > x0 && wx < x1 && Math.abs(dy) < fs * 0.7 && 6 < bestD) { best = n; bestD = 6; }
+        }
+      }
+      return best;
+    }
+
+    /* ---------- frames ---------- */
+
+    invalidate() {
+      this.dirty = true;
+      if (!this.raf) this.raf = requestAnimationFrame(t => this.frame(t));
+    }
+
+    resize() {
+      const r = this.cv.getBoundingClientRect();
+      // Above 2x the extra pixels cost more than they show.
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const first = !this.w;
+      // Keep whatever is in the middle in the middle when the canvas changes size,
+      // including where a running animation is heading (a panel often opens mid-animation).
+      if (!first && r.width && r.height) {
+        const dx = (r.width - this.w) / 2, dy = (r.height - this.h) / 2;
+        for (const v of [this.view, this.goal, this.viewAnim && this.viewAnim.from, this.viewAnim && this.viewAnim.to]) if (v) { v.x += dx; v.y += dy; }
+        if (this.anchor) { this.anchor.sx += dx; this.anchor.sy += dy; }
+      }
+      this.w = r.width; this.h = r.height; this.dpr = dpr;
+      this.cv.width = Math.max(1, Math.round(r.width * dpr));
+      this.cv.height = Math.max(1, Math.round(r.height * dpr));
+      if (first && this.root) this.fit(false);
+      this.invalidate();
+    }
+
+    frame(now) {
+      this.raf = 0;
+      let moving = false;
+      const dt = Math.min(64, now - (this.lastFrame || now));
+      this.lastFrame = now;
+
+      if (this.introAnim) {
+        const t = now - this.introAnim.t0;
+        // Visible nodes are in tree order, so a parent's position is already updated when its children read it.
+        for (const n of this.visible) {
+          n.gt = clamp01((t - n.idel) / n.idur);
+          n.g = EXPO(n.gt);
+          if (n.depth === 0) continue;
+          const p = n.parent;
+          const r0 = p.depth === 0 ? HUB * p.g : p.cr, a0 = p.depth === 0 ? n.th : p.cth;
+          n.cr = r0 + (n.r - r0) * n.g;
+          n.cth = a0 + (n.th - a0) * n.g;
+        }
+        if (t >= this.introAnim.end) {
+          // Finish only the nodes; a zoom or pan the user started meanwhile carries on.
+          for (const n of this.visible) { n.cr = n.r; n.cth = n.th; n.g = n.gt = 1; }
+          this.introAnim = null;
+        }
+        moving = true;
+      }
+      if (this.anim) {
+        const t = Math.min(1, (now - this.anim.t0) / this.anim.dur), e = EASE(t);
+        for (const n of this.visible) { n.cr = n.fr + (n.r - n.fr) * e; n.cth = n.fth + (n.th - n.fth) * e; }
+        for (const n of this.exiting) { n.cr = n.fr + (n.tr - n.fr) * e; n.cth = n.fth + (n.tth - n.fth) * e; n.fade = 1 - e; }
+        if (this.anchor) {
+          const a = this.anchor.n.cth + this.view.r, rr = this.anchor.n.cr * this.view.k;
+          this.view.x = this.anchor.sx - Math.cos(a) * rr;
+          this.view.y = this.anchor.sy - Math.sin(a) * rr;
+        }
+        if (t >= 1) { for (const n of this.exiting) n.exit = false; this.anim = null; this.exiting = []; this.anchor = null; }
+        moving = true;
+      }
+      if (this.viewAnim) {
+        const a = this.viewAnim;
+        const t = Math.min(1, (now - a.t0) / a.dur), e = (a.ease || EASE)(t);
+        // Zoom moves in log space so it feels even at every scale.
+        const k = Math.exp(Math.log(a.from.k) + (Math.log(a.to.k) - Math.log(a.from.k)) * e);
+        this.view = { k, x: a.from.x + (a.to.x - a.from.x) * e, y: a.from.y + (a.to.y - a.from.y) * e, r: a.from.r + (a.to.r - a.from.r) * e };
+        if (t >= 1) this.viewAnim = null;
+        moving = true;
+      }
+      if (this.goal) {
+        const f = 1 - Math.exp(-Math.max(dt, 8) / 70);
+        const v = this.view, gl = this.goal;
+        v.k = Math.exp(Math.log(v.k) + (Math.log(gl.k) - Math.log(v.k)) * f);
+        v.x += (gl.x - v.x) * f; v.y += (gl.y - v.y) * f; v.r += (gl.r - v.r) * f;
+        if (Math.abs(gl.k / v.k - 1) < 1e-3 && Math.abs(gl.x - v.x) < 0.3 && Math.abs(gl.y - v.y) < 0.3) { this.view = { ...gl }; this.goal = null; }
+        moving = true;
+      }
+      if (this.inertia) {
+        const it = this.inertia;
+        this.view.x += it.vx * dt; this.view.y += it.vy * dt;
+        const decay = Math.exp(-dt / 325);
+        it.vx *= decay; it.vy *= decay;
+        if (Math.hypot(it.vx, it.vy) < 0.02) this.inertia = null;
+        moving = true;
+      }
+      if (this.dirty || moving) {
+        this.dirty = false;
+        this.draw(this.ctx, this.w, this.h, this.view, { dpr: this.dpr });
+        if (this.opts.onView) this.opts.onView(this.view);
+      }
+      // Hover is resolved once per frame, not once per mouse event.
+      if (this.pendingHover) {
+        const p = this.pendingHover;
+        this.pendingHover = null;
+        const h = this.hit(p.x, p.y);
+        if (h !== this.hover) {
+          this.hover = h;
+          this.cv.style.cursor = h ? 'pointer' : 'grab';
+          this.dirty = true;
+        }
+      }
+      if (moving || this.dirty) this.invalidate();
+    }
+
+    /* ---------- drawing ---------- */
+
+    radius(n) {
+      if (n.depth === 0) return HUB;
+      if (n.depth === 1) return 9;
+      if (n.kids.length) return n.open ? 5 : 5.5;
+      return 3.2;
+    }
+
+    labelShown(n, view) {
+      if (n.depth <= 1) return true;
+      const k = view.k, s = this.prefs.labelScale;
+      if (n.vk.length) return 12.5 * s * k >= 8;
+      // Room between neighbours, measured on screen at the node's ring.
+      return 12 * s * k >= 7.5 && n.slot * n.r * k >= 11 * s * Math.min(k, 1.3);
+    }
+
+    img(key) {
+      const src = this.icons && this.icons[key];
+      if (!src) return null;
+      let im = this.images.get(key);
+      if (!im) { im = new Image(); im.onload = () => this.invalidate(); im.src = src; this.images.set(key, im); }
+      return im.complete && im.naturalWidth ? im : null;
+    }
+
+    color(n) { return n.depth === 0 ? this.col.accent : (this.col.cats[n.cat] || this.col.fg2); }
+
+    /**
+     * Draws the map into any 2D context: the screen, an offscreen canvas for PNG/JPEG, or the SVG recorder.
+     * `clean` leaves out hover, selection and search dimming.
+     */
+    draw(c, W, H, view, { dpr = 1, background = null, clean = false } = {}) {
+      const { k, x: vx, y: vy, r: rot } = view;
+      const s = this.prefs.labelScale;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, W, H);
+      if (background) { c.globalAlpha = 1; c.fillStyle = background; c.fillRect(0, 0, W, H); }
+      if (!this.root) return;
+
+      const all = this.exiting.length ? this.visible.concat(this.exiting) : this.visible;
+      for (const n of all) {
+        const a = n.cth + rot;
+        n.pa = a; n.px = Math.cos(a) * n.cr; n.py = Math.sin(a) * n.cr;
+      }
+      const m = 260 / k;
+      const x0 = -vx / k - m, y0 = -vy / k - m, x1 = (W - vx) / k + m, y1 = (H - vy) / k + m;
+      const inside = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
+      const matchPath = clean ? null : this.matchPath;
+      const dim = n => !!matchPath && !matchPath.has(n);
+      const lit = new Set();
+      if (!clean) for (const t of [this.hover, this.selected]) for (let a = t; a; a = a.parent) lit.add(a);
+      const lw = 1 / Math.max(0.6, Math.min(k, 1.4));
+
+      c.setTransform(k * dpr, 0, 0, k * dpr, vx * dpr, vy * dpr);
+
+      // Links, batched by colour and state so each batch is one path.
+      const batches = new Map();
+      for (const n of all) {
+        const p = n.parent;
+        if (!p || n.gt <= 0) continue;
+        if (!inside(n.px, n.py) && !inside(p.px, p.py) && !inside((n.px + p.px) / 2, (n.py + p.py) / 2)) continue;
+        const state = n.exit ? 2 : dim(n) ? 1 : 0;
+        const key = n.cat + state + (n.depth === 1 ? 'a' : 'b');
+        let b = batches.get(key);
+        if (!b) batches.set(key, (b = { color: this.color(n), state, top: n.depth === 1, list: [] }));
+        b.list.push(n);
+      }
+      c.lineCap = 'round';
+      for (const b of batches.values()) {
+        c.strokeStyle = b.color;
+        c.globalAlpha = b.state === 1 ? 0.08 : b.state === 2 ? 0.15 : 0.38;
+        c.lineWidth = (b.top ? 2 : 1.1) * lw;
+        c.beginPath();
+        for (const n of b.list) this.link(c, n);
+        c.stroke();
+      }
+      if (lit.size) {
+        c.globalAlpha = 0.95; c.lineWidth = 2 * lw;
+        for (const n of lit) {
+          if (!n.parent) continue;
+          c.strokeStyle = this.color(n);
+          c.beginPath(); this.link(c, n); c.stroke();
+        }
+      }
+
+      // Dots, then labels grouped by font so the font changes a few times per frame, not once per label.
+      const radial = [], strong = [], flat = [];
+      for (const n of all) {
+        if (n.depth === 0 || !inside(n.px, n.py)) continue;
+        if (n.gt <= 0) continue;
+        const fade = (n.exit ? n.fade * 0.6 : dim(n) ? 0.22 : n.raw.pend ? 0.35 : 1) * Math.min(1, n.gt * 2.5);
+        c.globalAlpha = fade;
+        this.dot(c, n, k, lit.has(n), clean);
+        if (n.exit) continue;
+        // Labels follow once the point has nearly landed, so text never streaks across the map.
+        const textIn = n.gt >= 1 ? 1 : EASE(clamp01((n.gt - 0.45) / 0.55));
+        if (textIn <= 0) continue;
+        const isMatch = !clean && !!this.matches && this.matches.has(n);
+        if (!(this.labelShown(n, view) || lit.has(n) || (isMatch && 12 * s * k >= 6))) continue;
+        const entry = { n, fade: fade * textIn, emph: lit.has(n) || isMatch || (!clean && n === this.selected) };
+        if (n.vk.length || n.depth === 1) flat.push(entry);
+        else (entry.emph ? strong : radial).push(entry);
+      }
+      c.textBaseline = 'middle';
+      this.radialLabels(c, radial, false, view, dpr);
+      this.radialLabels(c, strong, true, view, dpr);
+      c.setTransform(k * dpr, 0, 0, k * dpr, vx * dpr, vy * dpr);
+      this.flatLabels(c, flat, k);
+      this.drawRoot(c, clean);
+    }
+
+    link(c, n) {
+      const p = n.parent;
+      const t1 = n.pa, t0 = p.depth === 0 ? t1 : p.pa;
+      // From the root, links start at the edge of the hub instead of its centre.
+      c.moveTo(p.depth === 0 ? Math.cos(t1) * HUB * p.g : p.px, p.depth === 0 ? Math.sin(t1) * HUB * p.g : p.py);
+      if (this.prefs.links === 'straight') { c.lineTo(n.px, n.py); return; }
+      const mid = (p.cr + n.cr) / 2;
+      c.bezierCurveTo(Math.cos(t0) * mid, Math.sin(t0) * mid, Math.cos(t1) * mid, Math.sin(t1) * mid, n.px, n.py);
+    }
+
+    dot(c, n, k, lit, clean) {
+      const col = this.color(n), r = this.radius(n) * n.g, x = n.px, y = n.py;
+      const stroke = 1.6 / Math.max(0.7, Math.min(k, 1.5));
+      const im = this.prefs.icons && n.raw.i && 14 * k >= 9 ? this.img(n.raw.i) : null;
+      if (im) {
+        c.drawImage(im, x - 8 * n.g, y - 8 * n.g, 16 * n.g, 16 * n.g);
+      } else if (n.kids.length && !n.open) {
+        // A folded branch is a hollow ring, so it reads as "more inside".
+        c.beginPath(); c.arc(x, y, r, 0, TAU);
+        c.fillStyle = this.col.bg; c.fill();
+        c.lineWidth = stroke; c.strokeStyle = col; c.stroke();
+      } else {
+        c.beginPath(); c.arc(x, y, r, 0, TAU);
+        c.fillStyle = col; c.fill();
+      }
+      if (clean) return;
+      if (n === this.selected) {
+        c.beginPath(); c.arc(x, y, r + 5, 0, TAU);
+        c.lineWidth = stroke * 1.25; c.strokeStyle = this.col.fg; c.stroke();
+      } else if (lit && n.depth > 1) {
+        c.beginPath(); c.arc(x, y, r + 3, 0, TAU);
+        c.lineWidth = stroke * 0.6; c.strokeStyle = col; c.stroke();
+      }
+    }
+
+    radialLabels(c, list, emph, view, dpr) {
+      if (!list.length) return;
+      const s = this.prefs.labelScale, k = view.k;
+      const font = `${emph ? 600 : 400} ${12 * s}px ${FONT}`, mono = `${11 * s}px ${MONO}`;
+      for (const { n, fade } of list) {
+        const left = Math.cos(n.pa) < -0.01;
+        const a = left ? n.pa + Math.PI : n.pa;
+        const cs = Math.cos(a) * k * dpr, sn = Math.sin(a) * k * dpr;
+        // One matrix per label instead of save/translate/rotate/restore.
+        c.setTransform(cs, sn, -sn, cs, (view.x + n.px * k) * dpr, (view.y + n.py * k) * dpr);
+        c.globalAlpha = fade;
+        c.font = font;
+        c.textAlign = left ? 'right' : 'left';
+        const off = (n.raw.i && this.prefs.icons ? 12 : this.radius(n) + 6) * (left ? -1 : 1);
+        c.fillStyle = emph ? this.col.fg : this.col.fg2;
+        c.fillText(n.label, off, 0.5);
+        // Folded branches show how much is inside.
+        if (n.kids.length && !n.open) {
+          const w = this.labelWidth(n) * (emph ? 1.04 : 1);
+          c.font = mono; c.fillStyle = this.col.fg3;
+          c.fillText(String(n.total), off + (left ? -(w + 7) : w + 7), 0.5);
+        }
+      }
+    }
+
+    flatLabels(c, list, k) {
+      if (!list.length) return;
+      const s = this.prefs.labelScale;
+      c.lineJoin = 'round';
+      for (const { n, fade, emph } of list) {
+        const left = Math.cos(n.pa) < -0.01;
+        const fs = n.depth === 1 ? Math.max(15 * s, Math.min(32, 12 / k)) : 12.5 * s;
+        c.globalAlpha = fade;
+        c.font = `${n.depth === 1 || emph ? 600 : 500} ${fs}px ${FONT}`;
+        c.textAlign = left ? 'right' : 'left';
+        const lx = n.px + (left ? -1 : 1) * (this.radius(n) + 7);
+        c.lineWidth = 5; c.strokeStyle = this.col.bg;
+        c.strokeText(n.label, lx, n.py);
+        c.fillStyle = this.col.fg;
+        c.fillText(n.label, lx, n.py);
+        if (k >= .77 && ((n.depth === 1 && n.total > 0) || (n.kids.length && !n.open))) {
+          const t = String(n.total), gap = this.labelWidth(n) * 1.03 + 8;
+          const tx = lx + (left ? -gap : gap);
+          c.font = `${11 * s}px ${MONO}`;
+          c.lineWidth = 4; c.strokeText(t, tx, n.py + 0.5);
+          c.fillStyle = this.col.fg3; c.fillText(t, tx, n.py + 0.5);
+        }
+      }
+    }
+
+    drawRoot(c, clean) {
+      const n = this.root;
+      if (n.gt <= 0) return;
+      c.globalAlpha = Math.min(1, n.gt * 2);
+      c.beginPath(); c.arc(0, 0, HUB * (0.6 + 0.4 * n.g), 0, TAU);
+      c.fillStyle = this.col.accent; c.fill();
+      if (!clean && n === this.selected) { c.beginPath(); c.arc(0, 0, HUB + 6, 0, TAU); c.lineWidth = 2; c.strokeStyle = this.col.fg; c.stroke(); }
+      let fs = 15;
+      this.mctx.font = `600 ${fs}px ${FONT}`;
+      while (this.mctx.measureText(n.name).width > 78 && fs > 9) { fs -= 1; this.mctx.font = `600 ${fs}px ${FONT}`; }
+      c.globalAlpha = clamp01((n.gt - 0.35) / 0.65);
+      c.fillStyle = this.col.ink;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = `600 ${fs}px ${FONT}`;
+      c.fillText(n.name, 0, 1);
+    }
+
+    /* ---------- export ---------- */
+
+    /** Size and view for an image of what is on screen, or of the whole map as currently opened. */
+    frameFor(area, maxSide, scale) {
+      this.settle();
+      if (area === 'view') return { W: this.w, H: this.h, view: { ...this.view } };
+      const pad = 48;
+      const b = this.bounds(this.view.r);
+      const bw = b.maxX - b.minX + pad * 2, bh = b.maxY - b.minY + pad * 2;
+      // Very large maps are scaled down to stay inside what a canvas can hold.
+      const k = Math.min(1, maxSide / (Math.max(bw, bh) * scale));
+      return { W: Math.round(bw * k), H: Math.round(bh * k), view: { k, r: this.view.r, x: (pad - b.minX) * k, y: (pad - b.minY) * k } };
+    }
+
+    renderCanvas({ area = 'view', scale = 2, background = this.col.bg } = {}) {
+      const f = this.frameFor(area, 8192, scale);
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(f.W * scale)); cv.height = Math.max(1, Math.round(f.H * scale));
+      this.draw(cv.getContext('2d'), f.W, f.H, f.view, { dpr: scale, background, clean: true });
+      this.invalidate();
+      return cv;
+    }
+
+    renderSVG({ area = 'view', background = this.col.bg } = {}) {
+      const f = this.frameFor(area, 20000, 1);
+      const rec = new global.SvgRecorder(f.W, f.H, this.mctx);
+      this.draw(rec, f.W, f.H, f.view, { dpr: 1, background, clean: true });
+      this.invalidate();
+      return rec.toString();
+    }
+  }
+
+  global.WMap = WMap;
+})(window);
+
+/* Wimap viewer: the map plus search, legend, navigation tools and the findings panel.
+   Used inside the app and inside exported HTML files. `host` decides what "open" means in each place. */
+(function (global) {
+  'use strict';
+
+  const ICON = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    fit: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>',
+    rotL: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    rotR: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    link: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+    expand: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    fold: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  };
+  const svg = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+
+  const KIND = {
+    root: 'This PC', cat: 'Branch', group: 'Group', app: 'Desktop app', store: 'Microsoft Store app', game: 'Game',
+    folder: 'Folder', file: 'File', exe: 'Program', more: 'Not drawn on the map', ai: 'AI tool', mcp: 'MCP server',
+    plugin: 'Plugin', skill: 'Skill', agent: 'Agent', cmd: 'Command', doc: 'Memory file', model: 'Local model',
+    browser: 'Browser', profile: 'Browser profile', bmf: 'Bookmark folder', bm: 'Bookmark', ext: 'Browser extension',
+    drive: 'Drive', runtime: 'Runtime', pkg: 'npm package', vsx: 'Editor extension', startup: 'Starts with Windows',
+    font: 'Font', wsl: 'WSL distro',
+  };
+  const ORDER = ['apps', 'ai', 'browsers', 'files', 'drives', 'dev', 'system'];
+  const ROTATE_STEP = Math.PI / 12; // 15 degrees
+
+  /* ---------- small helpers, shared with the app and the export page ---------- */
+
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function fmtSize(b) {
+    if (typeof b !== 'number' || !isFinite(b)) return null;
+    const u = ['B', 'KB', 'MB', 'GB', 'TB']; let v = b, i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    const n = i === 0 ? b : v >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
+    return `${n.toLocaleString()} ${u[i]}`;
+  }
+  const fmtNum = n => Number(n).toLocaleString();
+  function fmtWhen(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return `${d.toLocaleDateString(undefined, { dateStyle: 'medium' })}, ${d.toLocaleTimeString(undefined, { timeStyle: 'short' })}`;
+  }
+  function hostOf(u) { try { return new URL(u).host.replace(/^www\./, ''); } catch { return String(u); } }
+  function safeUrl(u) { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null; } catch { return null; } }
+  function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+  const ICON_RX = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+
+  /**
+   * Validates and cleans map data from an untrusted source (a file someone sent you).
+   * Unknown fields are dropped, strings are capped, icons must be plain base64 images.
+   */
+  function sanitize(data) {
+    if (!data || typeof data !== 'object' || !data.root || typeof data.root !== 'object') throw new Error('This file does not contain a Wimap map.');
+    const str = (v, max) => (typeof v === 'string' ? (v.length > max ? v.slice(0, max) : v) : undefined);
+    const icons = {};
+    if (data.icons && typeof data.icons === 'object') {
+      for (const [k, v] of Object.entries(data.icons)) if (/^[a-z0-9]{1,40}$/.test(k) && typeof v === 'string' && v.length < 300000 && ICON_RX.test(v)) icons[k] = v;
+    }
+    let count = 0;
+    const clean = (n, depth) => {
+      if (!n || typeof n !== 'object') return null;
+      if (++count > 1000000) throw new Error('This map has more than a million points, which is more than Wimap can open.');
+      const o = { n: str(n.n, 512) ?? '', k: KIND[n.k] ? n.k : depth === 0 ? 'root' : 'folder' };
+      if (typeof n.s === 'number' && isFinite(n.s) && n.s >= 0) o.s = n.s;
+      for (const [f, max] of [['p', 1024], ['u', 2048], ['d', 600], ['v', 120], ['b', 200], ['t', 40]]) { const v = str(n[f], max); if (v) o[f] = v; }
+      if (typeof n.i === 'string' && icons[n.i]) o.i = n.i;
+      if (n.a === true) o.a = true;
+      if (depth === 1 && ORDER.includes(n.ck)) o.ck = n.ck;
+      if (Array.isArray(n.c) && depth < 64) {
+        const kids = n.c.slice(0, 20000).map(c => clean(c, depth + 1)).filter(Boolean);
+        if (kids.length) o.c = kids;
+      }
+      return o;
+    };
+    const root = clean(data.root, 0);
+    root.k = 'root';
+    const at = typeof data.at === 'string' && !isNaN(new Date(data.at)) ? data.at : new Date().toISOString();
+    return {
+      v: 1, root, icons, at,
+      machine: str(data.machine, 128) || root.n, os: str(data.os, 160), home: str(data.home, 260),
+      ms: typeof data.ms === 'number' && isFinite(data.ms) ? data.ms : undefined,
+      export: data.export && typeof data.export === 'object' ? { title: str(data.export.title, 200) } : undefined,
+    };
+  }
+
+  /* ---------- viewer ---------- */
+
+  class Viewer {
+    /**
+     * @param host { reveal(path)?, url(url)?, onPrefs(prefs)?, handleKeys? }
+     * @param prefs { panel: 'right'|'left'|'bottom', panelSize, panelHeight, hints, tools, legend, ...map prefs }
+     */
+    constructor(root, host = {}, prefs = {}) {
+      this.host = host;
+      this.root = root;
+      this.prefs = { panel: 'right', panelSize: 360, panelHeight: 300, hints: true, tools: true, legend: true, ...Viewer.cleanPrefs(prefs) };
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      root.classList.add('viewer');
+      root.innerHTML = `
+        <div class="stage">
+          <canvas tabindex="0" role="application" aria-roledescription="map" aria-label="Map of this PC" aria-describedby="v-help"></canvas>
+          <p id="v-help" class="sr-only">Arrow keys move between items: left goes to the parent, right opens and goes inside, up and down move between neighbours. Enter opens or folds. Plus and minus zoom, square brackets rotate.</p>
+          <div class="v-top">
+            <div class="search-wrap">
+              <label class="search">
+                ${svg('search')}
+                <input type="text" placeholder="Find" spellcheck="false" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="v-results" aria-label="Find on the map">
+                <span class="count mono num" aria-hidden="true"></span>
+                <button type="button" class="clear" aria-label="Clear search" hidden>${svg('x')}</button>
+              </label>
+              <div class="results" id="v-results" role="listbox" aria-label="Search results" hidden></div>
+            </div>
+            <div class="legend" role="group" aria-label="Show or hide branches"></div>
+          </div>
+          <div class="v-tools" role="toolbar" aria-label="Map navigation">
+            <button type="button" class="tool" data-t="in" aria-label="Zoom in" title="Zoom in">${svg('plus')}</button>
+            <button type="button" class="tool" data-t="out" aria-label="Zoom out" title="Zoom out">${svg('minus')}</button>
+            <button type="button" class="tool" data-t="fit" aria-label="Fit the map" title="Fit the map">${svg('fit')}</button>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" class="tool" data-t="rotl" aria-label="Rotate left" title="Rotate left">${svg('rotL')}</button>
+            <button type="button" class="tool compass" data-t="north" aria-label="Reset rotation" title="Reset rotation">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="ring"/><g class="needle"><path d="M12 4.5 14.2 12h-4.4z" class="n"/><path d="M12 19.5 9.8 12h4.4z" class="s"/></g></svg>
+            </button>
+            <button type="button" class="tool" data-t="rotr" aria-label="Rotate right" title="Rotate right">${svg('rotR')}</button>
+          </div>
+          <div class="v-status mono num"></div>
+          <div class="v-hint" aria-hidden="true">${touch
+            ? '<span>Drag to move</span><span>Pinch to zoom</span><span>Twist with two fingers to rotate</span>'
+            : '<span>Drag to move</span><span>Scroll to zoom</span><span>Right-drag to rotate</span><span><kbd>/</kbd> to find</span>'}</div>
+          <div class="sr-only" aria-live="polite" data-announce></div>
+        </div>
+        <aside class="panel" data-open="false" aria-label="Details">
+          <div class="resizer" role="separator" tabindex="0" aria-label="Resize the details panel"></div>
+          <div class="panel-in"></div>
+        </aside>`;
+      this.canvas = root.querySelector('canvas');
+      this.input = root.querySelector('.search input');
+      this.countEl = root.querySelector('.search .count');
+      this.clearBtn = root.querySelector('.search .clear');
+      this.results = root.querySelector('.results');
+      this.legend = root.querySelector('.legend');
+      this.panel = root.querySelector('.panel');
+      this.panelIn = root.querySelector('.panel-in');
+      this.resizer = root.querySelector('.resizer');
+      this.status = root.querySelector('.v-status');
+      this.hint = root.querySelector('.v-hint');
+      this.announcer = root.querySelector('[data-announce]');
+      this.needle = root.querySelector('.compass .needle');
+      this.compass = root.querySelector('.compass');
+
+      const mapPrefs = {};
+      for (const k of ['labelScale', 'icons', 'links', 'motion', 'rotateGestures']) if (k in this.prefs) mapPrefs[k] = this.prefs[k];
+      this.map = new global.WMap(this.canvas, {
+        order: ORDER,
+        padTop: 56,
+        prefs: mapPrefs,
+        onSelect: n => this.show(n),
+        onView: v => this.onView(v),
+      });
+      this.searchCache = new WeakMap();
+      this.hits = [];
+      this.hitIx = -1;
+      this.active = -1;
+      this.wire();
+      this.applyPrefs();
+    }
+
+    /* ---------- preferences and layout ---------- */
+
+    /** Keeps only known preference values; stored settings may be old or edited by hand. */
+    static cleanPrefs(p) {
+      const out = {};
+      if (!p || typeof p !== 'object') return out;
+      if (['right', 'left', 'bottom'].includes(p.panel)) out.panel = p.panel;
+      for (const k of ['panelSize', 'panelHeight', 'labelScale']) if (typeof p[k] === 'number' && isFinite(p[k]) && p[k] > 0) out[k] = p[k];
+      for (const k of ['hints', 'tools', 'legend', 'icons', 'motion', 'rotateGestures']) if (typeof p[k] === 'boolean') out[k] = p[k];
+      if (p.links === 'curved' || p.links === 'straight') out.links = p.links;
+      return out;
+    }
+
+    setPrefs(p) {
+      Object.assign(this.prefs, Viewer.cleanPrefs(p));
+      const mapPrefs = {};
+      for (const k of ['labelScale', 'icons', 'links', 'motion', 'rotateGestures']) if (k in p) mapPrefs[k] = p[k];
+      if (Object.keys(mapPrefs).length) this.map.setPrefs(mapPrefs);
+      this.applyPrefs();
+    }
+
+    applyPrefs() {
+      const p = this.prefs;
+      this.root.dataset.panel = p.panel;
+      this.root.style.setProperty('--panel-size', `${p.panelSize}px`);
+      this.root.style.setProperty('--panel-height', `${p.panelHeight}px`);
+      this.hint.hidden = !p.hints || this.hintDismissed;
+      this.root.querySelector('.v-tools').hidden = !p.tools;
+      this.legend.hidden = !p.legend;
+      const vertical = p.panel === 'bottom';
+      this.resizer.setAttribute('aria-orientation', vertical ? 'horizontal' : 'vertical');
+      this.updateResizerValue();
+    }
+
+    savePrefs() { if (this.host.onPrefs) this.host.onPrefs({ ...this.prefs }); }
+
+    limits() {
+      const r = this.root.getBoundingClientRect();
+      return this.prefs.panel === 'bottom'
+        ? { min: 180, max: Math.max(200, Math.round(r.height * 0.7)), key: 'panelHeight' }
+        : { min: 280, max: Math.max(300, Math.round(Math.min(720, r.width * 0.6))), key: 'panelSize' };
+    }
+
+    setPanelSize(v, save = true) {
+      const { min, max, key } = this.limits();
+      this.prefs[key] = Math.round(Math.min(max, Math.max(min, v)));
+      this.applyPrefs();
+      if (save) this.savePrefs();
+    }
+
+    updateResizerValue() {
+      const { min, max, key } = this.limits();
+      this.resizer.setAttribute('aria-valuemin', min);
+      this.resizer.setAttribute('aria-valuemax', max);
+      this.resizer.setAttribute('aria-valuenow', this.prefs[key]);
+    }
+
+    /* ---------- events ---------- */
+
+    wire() {
+      // Search
+      let timer;
+      this.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => this.find(this.input.value), 120); });
+      this.input.addEventListener('keydown', e => this.searchKeys(e));
+      this.input.addEventListener('focus', () => { if (this.hits.length && this.input.value.trim()) this.openResults(); });
+      this.input.addEventListener('blur', () => setTimeout(() => this.closeResults(), 120));
+      this.clearBtn.addEventListener('click', () => { this.input.value = ''; this.find(''); this.input.focus(); });
+      this.results.addEventListener('mousedown', e => e.preventDefault()); // keep focus in the field
+      this.results.addEventListener('click', e => {
+        const row = e.target.closest('[data-ix]');
+        if (row) this.pick(+row.dataset.ix);
+      });
+
+      // Navigation tools
+      this.root.querySelector('.v-tools').addEventListener('click', e => {
+        const b = e.target.closest('[data-t]');
+        if (b) this.command(b.dataset.t);
+      });
+
+      // Canvas keyboard navigation
+      this.canvas.addEventListener('keydown', e => this.mapKeys(e));
+      this.canvas.addEventListener('pointerdown', () => this.dismissHint(), { once: true });
+      this.canvas.addEventListener('wheel', () => this.dismissHint(), { once: true, passive: true });
+
+      // Panel resizing
+      let drag = null, pending = null, raf = 0;
+      this.resizer.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        this.resizer.setPointerCapture(e.pointerId);
+        drag = this.root.getBoundingClientRect();
+        this.root.classList.add('resizing');
+      });
+      this.resizer.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const p = this.prefs.panel;
+        pending = p === 'right' ? drag.right - e.clientX : p === 'left' ? e.clientX - drag.left : drag.bottom - e.clientY;
+        // One layout per frame while dragging, so the map never stutters.
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (pending != null) this.setPanelSize(pending, false); });
+      });
+      const stop = () => { if (!drag) return; drag = null; this.root.classList.remove('resizing'); this.savePrefs(); };
+      this.resizer.addEventListener('pointerup', stop);
+      this.resizer.addEventListener('pointercancel', stop);
+      this.resizer.addEventListener('dblclick', () => this.setPanelSize(this.prefs.panel === 'bottom' ? 300 : 360));
+      this.resizer.addEventListener('keydown', e => {
+        const { key } = this.limits();
+        const grow = this.prefs.panel === 'left' ? 'ArrowRight' : this.prefs.panel === 'bottom' ? 'ArrowUp' : 'ArrowLeft';
+        const shrink = { ArrowRight: 'ArrowLeft', ArrowLeft: 'ArrowRight', ArrowUp: 'ArrowDown' }[grow];
+        const step = e.shiftKey ? 64 : 16;
+        if (e.key === grow) this.setPanelSize(this.prefs[key] + step);
+        else if (e.key === shrink) this.setPanelSize(this.prefs[key] - step);
+        else if (e.key === 'Home') this.setPanelSize(0);
+        else if (e.key === 'End') this.setPanelSize(1e6);
+        else return;
+        e.preventDefault();
+      });
+
+      if (this.host.handleKeys) {
+        document.addEventListener('keydown', e => {
+          if (this.root.offsetParent === null) return; // another tab is showing
+          const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+          if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'f' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); this.focusSearch(); }
+          else if (!typing && document.activeElement !== this.canvas) this.globalKeys(e);
+        });
+      }
+    }
+
+    dismissHint() { this.hintDismissed = true; this.hint.hidden = true; }
+
+    /** Toolbar and shortcut commands. Returns true when handled. */
+    command(name) {
+      const m = this.map, sel = m.selected;
+      switch (name) {
+        case 'in': m.zoomBy(1.4); break;
+        case 'out': m.zoomBy(1 / 1.4); break;
+        case 'fit': m.fit(); break;
+        case 'rotl': m.rotateBy(-ROTATE_STEP); break;
+        case 'rotr': m.rotateBy(ROTATE_STEP); break;
+        case 'north': m.resetRotation(); break;
+        case 'center': if (sel) m.centerOn(sel, Math.max(m.view.k, 1.1)); break;
+        // On a selection the node stays put; on the whole map the result is fitted to the window.
+        case 'openall': if (sel) m.openAll(sel); else { m.openAll(m.root); m.fit(); } break;
+        case 'foldall': if (sel) m.foldAll(sel); else { m.foldAll(m.root); m.fit(); } break;
+        case 'parent': if (sel && sel.parent) this.focusNode(sel.parent, { keepOpen: true }); break;
+        case 'deselect': m.select(null); break;
+        default: return false;
+      }
+      return true;
+    }
+
+    globalKeys(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const map = { '+': 'in', '=': 'in', '-': 'out', '0': 'fit', '[': 'rotl', ']': 'rotr', Escape: 'deselect' };
+      if (map[e.key] && this.command(map[e.key])) e.preventDefault();
+    }
+
+    mapKeys(e) {
+      const m = this.map;
+      const sel = m.selected;
+      const go = n => { if (!n) return; this.focusNode(n, { keepOpen: true, quiet: true }); };
+      const siblings = n => (n.parent ? n.parent.vk : [n]);
+      switch (e.key) {
+        case 'ArrowLeft': if (!sel) go(m.root); else go(sel.parent || sel); break;
+        case 'ArrowRight':
+          if (!sel) go(m.root);
+          else if (sel.kids.length) { if (!sel.open) m.toggle(sel); go(sel.vk[0] || sel.kids[0]); }
+          break;
+        case 'ArrowUp': case 'ArrowDown': {
+          if (!sel) { go(m.root); break; }
+          const sib = siblings(sel), i = sib.indexOf(sel);
+          go(sib[(i + (e.key === 'ArrowDown' ? 1 : -1) + sib.length) % sib.length]);
+          break;
+        }
+        case 'Home': go(m.root); break;
+        case 'Enter': case ' ': if (sel) m.toggle(sel); break;
+        default: this.globalKeys(e); return;
+      }
+      e.preventDefault();
+    }
+
+    onView(v) {
+      const deg = Math.round((((v.r * 180) / Math.PI) % 360 + 360) % 360);
+      if (deg === this.lastDeg) return;
+      this.lastDeg = deg;
+      this.needle.style.transform = `rotate(${deg}deg)`;
+      this.compass.classList.toggle('turned', deg !== 0);
+      this.compass.setAttribute('aria-label', deg ? `Reset rotation, now ${deg} degrees` : 'Rotation is reset');
+    }
+
+    /* ---------- data ---------- */
+
+    load(data, opts = {}) {
+      this.data = data;
+      this.searchCache = new WeakMap();
+      this.map.setData(data.root, data.icons || {}, opts);
+      this.renderLegend();
+      this.renderStatus();
+      if (this.input.value.trim()) this.find(this.input.value); else this.show(null);
+    }
+
+    renderLegend() {
+      this.legend.innerHTML = '';
+      for (const c of this.map.root.kids) {
+        const pend = !!c.raw.pend;
+        const b = el(`<button type="button" class="chip" aria-pressed="${!this.map.hiddenCats.has(c.cat)}" style="--c: var(--c-${esc(c.cat)})"><span class="dot"></span>${esc(c.name)}${pend ? '' : `<span class="n num">${fmtNum(c.total)}</span>`}</button>`);
+        b.addEventListener('click', () => {
+          const hide = b.getAttribute('aria-pressed') === 'true';
+          b.setAttribute('aria-pressed', String(!hide));
+          this.map.setCategoryHidden(c.cat, hide);
+        });
+        this.legend.appendChild(b);
+      }
+    }
+
+    renderStatus(extra) {
+      if (extra !== undefined) this.statusExtra = extra;
+      const parts = [`${fmtNum(this.map.nodes.length - 1)} points`];
+      if (this.data && this.data.at && !this.data.root.c?.some(c => c.pend)) parts.push(`mapped ${fmtWhen(this.data.at)}`);
+      if (this.statusExtra) parts.push(this.statusExtra);
+      this.status.innerHTML = parts.map(p => `<span>${esc(p)}</span>`).join('');
+    }
+
+    /* ---------- search ---------- */
+
+    focusSearch() { this.input.focus(); this.input.select(); }
+
+    find(q) {
+      const S = global.WimapSearch;
+      this.query = S.parseQuery(q);
+      const on = !!q.trim();
+      this.clearBtn.hidden = !on;
+      if (!on) {
+        this.hits = []; this.map.setMatches(null);
+        this.countEl.textContent = '';
+        this.closeResults();
+        return;
+      }
+      const items = this.map.nodes.length > 1 ? this.map.nodes.slice(1) : [];
+      const ranked = S.rank(items, this.query, this.searchCache, 2000);
+      this.hits = ranked.map(r => r.item);
+      this.fuzzy = ranked.length > 0 && ranked[0].fuzzy;
+      this.hitIx = -1;
+      this.map.setMatches(this.hits);
+      this.countEl.textContent = this.hits.length ? fmtNum(this.hits.length) : 'none';
+      this.renderResults();
+      if (document.activeElement === this.input) this.openResults();
+      this.announce(this.hits.length ? `${fmtNum(this.hits.length)} results` : 'No results');
+    }
+
+    renderResults() {
+      const S = global.WimapSearch;
+      const shown = this.hits.slice(0, 60);
+      this.active = shown.length ? 0 : -1;
+      if (!shown.length) {
+        this.results.innerHTML = `<div class="r-empty">Nothing on the map matches. Try fewer words, or filters like <span class="mono">in:browsers</span> or <span class="mono">is:extension</span>.</div>`;
+        return;
+      }
+      const rows = shown.map((n, i) => {
+        const ranges = S.highlight(n.name, this.query.terms);
+        let name = '', at = 0;
+        for (const [a, b] of ranges) { name += esc(n.name.slice(at, a)) + '<mark>' + esc(n.name.slice(a, b)) + '</mark>'; at = b; }
+        name += esc(n.name.slice(at));
+        const trail = [];
+        for (let a = n.parent; a && a.depth > 0; a = a.parent) trail.unshift(a.name);
+        return `<div class="r-row" role="option" id="v-r${i}" data-ix="${i}" aria-selected="${i === this.active}" style="--c:var(--c-${esc(n.cat)})">
+          <span class="dot"></span>
+          <span class="r-t"><span class="r-n">${name}</span><span class="r-m">${esc(KIND[n.kind] || n.kind)}${trail.length ? ' · ' + esc(trail.join(' › ')) : ''}</span></span>
+        </div>`;
+      }).join('');
+      const more = this.hits.length > shown.length ? `<div class="r-more mono num">${fmtNum(this.hits.length - shown.length)} more lit on the map</div>` : '';
+      const fuzzy = this.fuzzy ? '<div class="r-more">No exact matches. These have the same letters in order.</div>' : '';
+      this.results.innerHTML = fuzzy + rows + more;
+      this.input.setAttribute('aria-activedescendant', 'v-r0');
+    }
+
+    openResults() {
+      if (!this.input.value.trim()) return;
+      this.results.hidden = false;
+      this.input.setAttribute('aria-expanded', 'true');
+    }
+
+    closeResults() {
+      this.results.hidden = true;
+      this.input.setAttribute('aria-expanded', 'false');
+    }
+
+    setActive(i) {
+      const rows = this.results.querySelectorAll('.r-row');
+      if (!rows.length) return;
+      this.active = (i + rows.length) % rows.length;
+      rows.forEach((r, j) => r.setAttribute('aria-selected', String(j === this.active)));
+      rows[this.active].scrollIntoView({ block: 'nearest' });
+      this.input.setAttribute('aria-activedescendant', `v-r${this.active}`);
+    }
+
+    searchKeys(e) {
+      const open = !this.results.hidden;
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) this.openResults(); else this.setActive(this.active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (open) this.setActive(this.active - 1); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (open && this.active >= 0) this.pick(this.active);
+        else this.step(e.shiftKey ? -1 : 1); // with the list closed, Enter walks through every match
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        if (open) this.closeResults(); else { this.input.value = ''; this.find(''); this.canvas.focus(); }
+      }
+    }
+
+    pick(i) {
+      const n = this.hits[i];
+      if (!n) return;
+      this.hitIx = i;
+      this.closeResults();
+      this.focusNode(n);
+    }
+
+    step(d) {
+      if (!this.hits.length) return;
+      this.hitIx = (this.hitIx + d + this.hits.length) % this.hits.length;
+      this.countEl.textContent = `${fmtNum(this.hitIx + 1)} / ${fmtNum(this.hits.length)}`;
+      this.focusNode(this.hits[this.hitIx]);
+    }
+
+    /** Open the branches above a node, select it and bring it into view. */
+    focusNode(n, { keepOpen = false, quiet = false } = {}) {
+      const m = this.map;
+      m.reveal(n);
+      if (!keepOpen && n.kids.length && !n.open) n.open = true;
+      m.layout(false);
+      m.select(n);
+      if (quiet) m.ensureVisible(n); else m.centerOn(n, Math.max(m.view.k, 1.1));
+    }
+
+    announce(text) { this.announcer.textContent = ''; setTimeout(() => { this.announcer.textContent = text; }, 30); }
+
+    /* ---------- findings panel ---------- */
+
+    show(n) {
+      if (!n) { this.panel.dataset.open = 'false'; this.panelIn.innerHTML = ''; return; }
+      const r = n.raw;
+      const chain = [];
+      for (let a = n.parent; a; a = a.parent) chain.unshift(a);
+      const icons = this.data.icons || {};
+      const icon = r.i && icons[r.i] && ICON_RX.test(icons[r.i]) ? icons[r.i] : null;
+      const c = n.depth === 0 ? 'var(--accent)' : `var(--c-${esc(n.cat)})`;
+      const facts = [];
+      const size = fmtSize(r.s);
+      if (size) facts.push(['Size', esc((r.a ? 'at least ' : '') + size)]);
+      if (n.kids.length) facts.push(['Inside', `${fmtNum(n.total)} ${n.total === 1 ? 'item' : 'items'}`]);
+      if (r.v) facts.push(['Version', esc(r.v)]);
+      if (r.b) facts.push(['Publisher', esc(r.b)]);
+      if (r.t) facts.push(['Installed', esc(r.t)]);
+      if (n.depth === 0 && this.data.os) facts.push(['System', esc(this.data.os)]);
+      if (r.p) facts.push(['Path', `<span class="mono">${esc(r.p)}</span>`, 'mono']);
+      const url = r.u && safeUrl(r.u);
+      if (url) facts.push(['Link', `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(hostOf(url))}</a>`]);
+
+      const kids = n.kids.slice(0, 120);
+      this.panelIn.innerHTML = `
+        <div class="p-main">
+          <div class="p-head">
+            <nav class="trail" aria-label="Where this sits">${chain.map((a, i) => `<button type="button" data-up="${chain.length - i}">${esc(a.name)}</button><i aria-hidden="true">›</i>`).join('')}<span>${esc(n.name)}</span></nav>
+            <button type="button" class="icon-btn sm p-close" aria-label="Close details">${svg('x')}</button>
+            <div class="p-title" style="--c:${c}">
+              ${icon ? `<img src="${icon}" alt="">` : '<span class="swatch"></span>'}
+              <div><h2>${esc(n.name)}</h2><div class="kind">${esc(KIND[n.kind] || n.kind)}</div></div>
+            </div>
+          </div>
+          <div class="p-body">
+            ${r.d ? `<p class="desc">${esc(r.d)}</p>` : ''}
+            ${facts.length ? `<dl class="facts">${facts.map(([k, v, cls]) => `<dt>${k}</dt><dd class="${cls || ''}">${v}</dd>`).join('')}</dl>` : ''}
+            <div class="p-actions">
+              ${r.p && this.host.reveal && (!this.host.canReveal || this.host.canReveal()) ? `<button type="button" class="btn sm" data-act="reveal">${svg('folder')}Show in Explorer</button>` : ''}
+              ${url ? `<button type="button" class="btn sm" data-act="url">${svg('link')}Open link</button>` : ''}
+              ${r.p ? `<button type="button" class="btn sm" data-act="copy">${svg('copy')}Copy path</button>` : `<button type="button" class="btn sm" data-act="copyname">${svg('copy')}Copy name</button>`}
+              ${n.kids.length && n.depth > 0 ? `<button type="button" class="btn sm" data-act="openall">${svg('expand')}Open all inside</button><button type="button" class="btn sm" data-act="foldall">${svg('fold')}Fold</button>` : ''}
+              <button type="button" class="btn sm" data-act="center">${svg('target')}Center</button>
+            </div>
+          </div>
+        </div>
+        ${kids.length ? `<div class="p-kids"><h3><span>Inside</span><span class="mono num">${fmtNum(n.kids.length)}</span></h3>
+          <div class="kids">${kids.map((k, i) => {
+            const kic = k.raw.i && icons[k.raw.i] && ICON_RX.test(icons[k.raw.i]) ? icons[k.raw.i] : null;
+            return `<button type="button" data-kid="${i}" style="--c:var(--c-${esc(k.cat)})">${kic ? `<img src="${kic}" alt="">` : `<span class="kd ${k.kids.length ? 'folded' : ''}"></span>`}<span class="nm">${esc(k.name)}</span><span class="sz mono num">${k.kids.length ? fmtNum(k.total) : esc(fmtSize(k.raw.s) || '')}</span></button>`;
+          }).join('')}</div>
+          ${n.kids.length > kids.length ? `<p class="more mono num">${fmtNum(n.kids.length - kids.length)} more on the map</p>` : ''}
+        </div>` : ''}`;
+      this.panel.dataset.open = 'true';
+      this.updateResizerValue();
+      const pi = this.panelIn;
+      pi.querySelector('.p-close').addEventListener('click', () => { this.map.select(null); this.canvas.focus(); });
+      pi.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => {
+        let a = n; for (let i = 0; i < +b.dataset.up; i++) a = a.parent;
+        this.focusNode(a, { keepOpen: true });
+      }));
+      pi.querySelectorAll('[data-kid]').forEach(b => b.addEventListener('click', () => this.focusNode(n.kids[+b.dataset.kid])));
+      pi.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => this.act(b.dataset.act, n, url)));
+      const a = pi.querySelector('a[href]');
+      if (a && this.host.url) a.addEventListener('click', e => { e.preventDefault(); this.host.url(url); });
+      this.announce(`${n.name}. ${KIND[n.kind] || ''}${n.kids.length ? `, ${fmtNum(n.total)} items inside` : ''}${chain.length > 1 ? `, in ${chain[chain.length - 1].name}` : ''}`);
+    }
+
+    act(action, n, url) {
+      const r = n.raw;
+      if (action === 'reveal') this.host.reveal(r.p);
+      else if (action === 'url') (this.host.url || (u => window.open(u, '_blank', 'noopener')))(url);
+      else if (action === 'copy') this.copy(r.p, 'Path copied');
+      else if (action === 'copyname') this.copy(n.name, 'Name copied');
+      else if (action === 'openall') this.map.openAll(n);
+      else if (action === 'foldall') this.map.foldAll(n);
+      else if (action === 'center') this.command('center');
+    }
+
+    copy(text, done) {
+      const ok = () => this.toast(done);
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => this.toast('Could not copy'));
+      else this.toast('Copying is not available here');
+    }
+
+    toast(text) {
+      let t = document.querySelector('.toast');
+      if (!t) { t = el('<div class="toast" role="status"></div>'); document.body.appendChild(t); }
+      t.textContent = text;
+      t.classList.add('show');
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+    }
+  }
+
+  global.WimapViewer = Viewer;
+  global.WimapUtil = { esc, fmtSize, fmtNum, fmtWhen, safeUrl, hostOf, svg, el, sanitize, KIND, ORDER };
+})(window);
+
+/* Boot script for an exported map: header, Map tab, and the reinstall checklist.
+   An exported file can travel to other people, so its data is cleaned before use like any other input. */
+(function () {
+  'use strict';
+  const { esc, fmtNum, fmtWhen, safeUrl, hostOf, svg, sanitize } = window.WimapUtil;
+  const normalize = window.WimapSearch.normalize;
+  const $ = id => document.getElementById(id);
+
+  let data;
+  try { data = sanitize(JSON.parse($('wimap-data').textContent)); }
+  catch (e) { document.body.textContent = 'This map could not be read: ' + (e.message || e); return; }
+  const icons = data.icons;
+
+  const store = {
+    get(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
+    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window: kept for this visit only */ } },
+  };
+  const TICKS = `wimap:ticks:${data.machine || ''}:${data.at}`;
+  const checked = store.get(TICKS, {});
+
+  const total = (n => { let c = 0; const w = x => { c++; (x.c || []).forEach(w); }; w(n); return c - 1; })(data.root);
+  $('x-sub').textContent = [data.os, `mapped ${fmtWhen(data.at)}`, `${fmtNum(total)} points`].filter(Boolean).join(' · ');
+
+  const viewer = new window.WimapViewer($('x-map'), { handleKeys: true, onPrefs: p => store.set('wimap:viewer', p) }, store.get('wimap:viewer', {}));
+  viewer.load(data);
+  const narrow=matchMedia('(max-width:680px)');
+  const placePanel=()=>viewer.setPrefs(narrow.matches ? {panel:'bottom',panelHeight:280} : {panel:'right'});
+  placePanel();
+  narrow.addEventListener('change',placePanel);
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape') window.frameElement?.closest('dialog')?.close();
+  });
+
+  /* ---------- tabs ---------- */
+
+  const tabs = [...document.querySelectorAll('.tabs [role="tab"]')];
+  const show = id => {
+    tabs.forEach(t => { const on = t.dataset.tab === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+    $('x-map-tab').hidden = id !== 'map';
+    $('x-list').hidden = id !== 'list';
+    if (id === 'map') viewer.map.resize();
+    else $('x-list').dispatchEvent(new Event('scroll')); // refresh the outline highlight
+  };
+  tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.tab)));
+  document.querySelector('.tabs').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const i = tabs.indexOf(document.activeElement);
+    const next = tabs[(i + 1) % tabs.length];
+    next.focus();
+    show(next.dataset.tab);
+  });
+
+  /* ---------- reinstall checklist: what a fresh Windows will not bring back by itself ---------- */
+
+  const branch = key => (data.root.c || []).find(c => c.ck === key);
+  const all = (n, pred, out = []) => { if (pred(n)) out.push(n); (n.c || []).forEach(c => all(c, pred, out)); return out; };
+  const KIND_LABEL = { mcp: 'MCP server', plugin: 'Plugin', skill: 'Skill', model: 'Model', app: 'App', store: 'App' };
+  const sections = [];
+
+  const apps = branch('apps');
+  if (apps) sections.push({
+    key: 'apps', title: 'Apps',
+    // Runtimes and drivers come back with Windows Update or with the apps that need them.
+    groups: (apps.c || []).filter(g => g.n !== 'Runtimes and frameworks' && g.n !== 'Drivers and hardware').map(g => ({
+      title: g.n,
+      items: (g.c || []).map(a => ({ n: a, meta: [a.v, a.b].filter(Boolean).join(' · '), link: a.u || 'https://www.bing.com/search?q=' + encodeURIComponent(a.n + ' download'), label: a.u ? null : 'Search the web' })),
+    })),
+  });
+  const browsers = branch('browsers');
+  if (browsers) sections.push({
+    key: 'browsers', title: 'Browser extensions',
+    groups: (browsers.c || []).map(b => ({ title: b.n, items: all(b, x => x.k === 'ext').map(e => ({ n: e, meta: e.v ? 'v' + e.v : '', link: e.u })) })).filter(g => g.items.length),
+  });
+  const ai = branch('ai');
+  if (ai) sections.push({
+    key: 'ai', title: 'AI setup',
+    groups: (ai.c || []).map(t => ({
+      title: t.n,
+      items: all(t, x => ['mcp', 'plugin', 'model', 'app', 'store'].includes(x.k) || (x.k === 'skill' && !/built-in/.test(x.d || '')))
+        .map(x => ({ n: x, meta: [KIND_LABEL[x.k], x.d && x.k !== 'skill' ? x.d : ''].filter(Boolean).join(' · '), link: x.u })),
+    })).filter(g => g.items.length),
+  });
+  const dev = branch('dev');
+  if (dev) sections.push({ key: 'dev', title: 'Dev kit', groups: (dev.c || []).map(g => ({ title: g.n, items: (g.c || []).map(x => ({ n: x, meta: [x.v, x.k === 'vsx' ? x.d : ''].filter(Boolean).join(' · '), link: x.u })) })) });
+  const sys = branch('system');
+  if (sys) sections.push({ key: 'system', title: 'Startup and fonts', groups: (sys.c || []).map(g => ({ title: g.n, items: (g.c || []).map(x => ({ n: x, meta: x.d || '', link: null })) })) });
+
+  // Index in the group keeps two items with the same name apart.
+  const keyOf = (s, g, x, i) => [s.key, g.title, x.n.n, i].join('/');
+  const allKeys = sections.flatMap(s => s.groups.flatMap(g => g.items.map((x, i) => keyOf(s, g, x, i))));
+  const CHEV = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  const list = $('x-list');
+  list.innerHTML = `<div class="l-wrap">
+    <aside class="l-nav" aria-label="Sections">
+      <div class="l-progress"><div class="bar" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="${allKeys.length}"><i></i></div><span class="mono num"></span></div>
+      <nav class="l-toc">${sections.map(s => `
+        <a class="sec" href="#sec-${s.key}" data-sec="${s.key}" style="--c:var(--c-${s.key})"><span class="dot"></span><span class="nm">${esc(s.title)}</span><span class="n num"></span></a>
+        ${s.groups.map((g, gi) => `<a class="grp" href="#grp-${s.key}-${gi}" data-grp="${s.key}-${gi}"><span class="nm">${esc(g.title)}</span><span class="n num"></span></a>`).join('')}`).join('')}
+      </nav>
+    </aside>
+    <div class="l-main">
+      <div class="l-top"><h2>Reinstall list</h2><p>Everything from the old PC that a fresh Windows will not bring back by itself. Tick items off as you set up the new one. Ticks stay in this browser.</p></div>
+      <div class="l-bar">
+        <label class="search">${svg('search')}<input type="text" placeholder="Filter" aria-label="Filter the list" spellcheck="false" autocomplete="off"><kbd>/</kbd></label>
+        <div class="seg" role="group" aria-label="Show">
+          <button type="button" data-show="all" aria-pressed="true">All</button>
+          <button type="button" data-show="todo" aria-pressed="false">To do</button>
+          <button type="button" data-show="done" aria-pressed="false">Done</button>
+        </div>
+        <button type="button" class="btn sm ghost fold">Fold all</button>
+      </div>
+      ${sections.map(s => `<section class="l-sec" id="sec-${s.key}" data-sec="${s.key}" style="--c:var(--c-${s.key})">
+        <h3><span class="dot"></span>${esc(s.title)}<span class="n num"></span></h3>
+        ${s.groups.map((g, gi) => `<details class="l-grp" id="grp-${s.key}-${gi}" data-grp="${s.key}-${gi}" open>
+          <summary>${CHEV}<span>${esc(g.title)}</span><span class="n num"></span></summary>
+          <div class="l-rows">${g.items.map((x, i) => {
+            const k = keyOf(s, g, x, i), url = x.link && safeUrl(x.link), ic = x.n.i && icons[x.n.i];
+            return `<label class="l-row ${checked[k] ? 'done' : ''}" data-k="${esc(k)}" data-q="${esc(normalize(x.n.n + ' ' + x.meta))}">
+              <input type="checkbox" ${checked[k] ? 'checked' : ''}>
+              ${ic ? `<img src="${ic}" alt="" loading="lazy">` : '<span class="kd"></span>'}
+              <span class="t"><b>${esc(x.n.n)}</b>${x.meta ? `<small>${esc(x.meta)}</small>` : ''}</span>
+              ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"${x.label ? ' class="web"' : ''}>${esc(x.label || hostOf(url))}</a>` : '<span></span>'}
+            </label>`;
+          }).join('')}</div>
+        </details>`).join('')}
+      </section>`).join('')}
+      <p class="l-empty" hidden>Nothing here matches. Try another word, or show All.</p>
+      <p class="l-foot">Made with Wimap</p>
+    </div>
+  </div>`;
+
+  const q = sel => list.querySelector(sel), qa = sel => [...list.querySelectorAll(sel)];
+  const rows = qa('.l-row'), groups = qa('.l-grp'), secs = qa('.l-sec');
+  const toc = new Map(qa('.l-toc a').map(a => [a.dataset.sec || a.dataset.grp, a]));
+  const input = q('.l-bar input'), barEl = q('.l-bar');
+  let showing = 'all';
+
+  /** Counts always cover the whole list; the filter only decides what is visible. */
+  function counts() {
+    const done = allKeys.filter(k => checked[k]).length;
+    const bar = q('.l-progress .bar');
+    bar.querySelector('i').style.width = (allKeys.length ? (done / allKeys.length) * 100 : 0) + '%';
+    bar.setAttribute('aria-valuenow', done);
+    q('.l-progress span').textContent = `${fmtNum(done)} of ${fmtNum(allKeys.length)} done`;
+    for (const sec of secs) {
+      let sd = 0, st = 0;
+      for (const g of sec.querySelectorAll('.l-grp')) {
+        const r = g.querySelectorAll('.l-row'), d = g.querySelectorAll('.l-row.done').length;
+        sd += d; st += r.length;
+        const text = `${fmtNum(d)} / ${fmtNum(r.length)}`;
+        g.querySelector('summary .n').textContent = text;
+        g.classList.toggle('all-done', d === r.length && r.length > 0);
+        const link = toc.get(g.dataset.grp);
+        link.querySelector('.n').textContent = text;
+        link.classList.toggle('all-done', d === r.length && r.length > 0);
+      }
+      const text = `${fmtNum(sd)} / ${fmtNum(st)}`;
+      sec.querySelector('h3 .n').textContent = text;
+      toc.get(sec.dataset.sec).querySelector('.n').textContent = text;
+      toc.get(sec.dataset.sec).classList.toggle('all-done', sd === st && st > 0);
+    }
+  }
+
+  function filter() {
+    const term = normalize(input.value.trim());
+    let any = false;
+    for (const r of rows) {
+      const done = r.classList.contains('done');
+      r.hidden = (!!term && !r.dataset.q.includes(term)) || (showing === 'todo' && done) || (showing === 'done' && !done);
+    }
+    for (const g of groups) {
+      const visible = [...g.querySelectorAll('.l-row')].some(r => !r.hidden);
+      g.hidden = !visible;
+      toc.get(g.dataset.grp).hidden = !visible;
+      // A search opens the groups it found something in, so a match is never hidden behind a fold.
+      if (visible && term) g.open = true;
+    }
+    for (const s of secs) {
+      const visible = [...s.querySelectorAll('.l-grp')].some(g => !g.hidden);
+      s.hidden = !visible;
+      toc.get(s.dataset.sec).hidden = !visible;
+      any = any || visible;
+    }
+    q('.l-empty').hidden = any;
+    markCurrent();
+  }
+
+  // The outline follows the scroll position; the toolbar gets a hairline once it sticks.
+  let raf = 0;
+  function markCurrent() {
+    raf = 0;
+    const top = list.getBoundingClientRect().top + 96;
+    let current = null;
+    for (const s of secs) if (!s.hidden && s.getBoundingClientRect().top <= top) current = s;
+    current = current || secs.find(s => !s.hidden);
+    for (const [key, a] of toc) if (a.classList.contains('sec')) a.setAttribute('aria-current', String(!!current && key === current.dataset.sec));
+    barEl.classList.toggle('stuck', barEl.getBoundingClientRect().top <= list.getBoundingClientRect().top + 1);
+  }
+  list.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(markCurrent); }, { passive: true });
+
+  q('.l-toc').addEventListener('click', e => {
+    const a = e.target.closest('a'); if (!a) return;
+    e.preventDefault();
+    const target = document.getElementById(a.getAttribute('href').slice(1));
+    if (target.tagName === 'DETAILS') target.open = true;
+    target.scrollIntoView({ block: 'start' });
+  });
+
+  list.addEventListener('change', e => {
+    const row = e.target.closest('.l-row');
+    if (!row) return;
+    if (e.target.checked) checked[row.dataset.k] = true; else delete checked[row.dataset.k];
+    row.classList.toggle('done', e.target.checked);
+    store.set(TICKS, checked);
+    counts();
+    if (showing !== 'all') filter();
+  });
+
+  let timer;
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(filter, 80); });
+  input.addEventListener('keydown', e => { if (e.key === 'Escape' && input.value) { e.preventDefault(); input.value = ''; filter(); } });
+  q('.l-bar .seg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    showing = b.dataset.show;
+    for (const x of q('.l-bar .seg').children) x.setAttribute('aria-pressed', String(x === b));
+    filter();
+  });
+  const foldBtn = q('.l-bar .fold');
+  foldBtn.addEventListener('click', () => {
+    const open = groups.some(g => g.open);
+    for (const g of groups) g.open = !open;
+    foldBtn.textContent = open ? 'Open all' : 'Fold all';
+  });
+  // "/" jumps to the filter while the list is showing.
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || list.hidden || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
+    e.preventDefault();
+    input.focus();
+  });
+
+  counts();
+  filter();
+
+  function showSample(){
+    const id = location.hash.slice(1), preview = id.startsWith('preview');
+    const section = preview ? id.slice(7) : id;
+    document.body.classList.toggle('preview',preview);
+    document.body.classList.toggle('searching',section==='search');
+    show(section === 'list' ? 'list' : 'map');
+    if (section === 'list') return;
+    const m=viewer.map;
+    viewer.input.value='';
+    viewer.find('');
+    m.select(null);
+    m.resize();
+    m.fit(false);
+    if(preview){
+      m.view={x:m.w*(section==='search'?.77:.5),y:m.h*.49,k:Math.max(.49,Math.min(m.w/555,m.h/510)),r:0};
+      m.invalidate();
+    }
+    if(section==='search'){
+      viewer.input.value='mcp';
+      viewer.find('mcp');
+      viewer.openResults();
+    } else {
+      const cat=m.root.kids.find(n=>n.cat===section);
+      if(cat) {
+        m.select(cat);
+        m.resize();
+        m.centerOn(cat, Math.min(1.03,Math.max(.73,m.w/900)));
+      }
+      else m.intro();
+    }
+  }
+  window.addEventListener('hashchange',showSample);
+  showSample();
+ })();
+</script>
+</body>
+</html>
